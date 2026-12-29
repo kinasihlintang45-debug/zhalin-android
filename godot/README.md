@@ -1,14 +1,16 @@
 # ZHALIN AI 3D prototype
 
-This is the first lightweight 3D preview scaffold, separate from the working Android 2D renderer.
+This is the first lightweight 3D dialogue preview scaffold, separate from the working Android 2D renderer.
 
 - Engine target: Godot 4.8 stable.
 - Rendering target: Compatibility renderer to prioritize broad mobile compatibility.
 - Current characters are procedural primitive placeholders, not final character models.
-- Mouth movement is a timing placeholder, not yet synchronized to recorded speech.
-- The next asset milestone is original, rigged GLB characters for Zhafran, Lintang, and Ayah.
-- This folder is not yet embedded in the Android APK. The Android integration must be tested as a separate step.
+- A timed five-line dialogue sequence now changes the active speaker, displays subtitles, and animates only that speaker's mouth.
+- Mouth movement is a visual timing placeholder; it is not synchronized to recorded or synthesized speech.
+- No distinct character voice audio is connected to this 3D prototype yet.
+- The next asset milestone is original, rigged GLB characters for Zhafran, Lintang, and Ayah, followed by per-character voice playback and audio-driven lip sync.
+- This folder is not yet embedded in the Android APK. Android integration must be tested separately.
 
-Open this folder as a Godot project and run the main scene to preview the placeholder characters.
+Open this folder as a Godot project and run the main scene to preview the placeholder characters and timed dialogue.
 
-Engine pin: Godot 4.8 stable (official stable release, 10 December 2026). CI smoke test is configured in `.github/workflows/godot-check.yml` and must pass before this prototype is considered validated.
+Engine pin: Godot 4.8 stable. CI smoke test is configured in `.github/workflows/godot-check.yml`; the latest run must pass before this prototype is considered validated.
