@@ -91,7 +91,8 @@ final class LocalVideoRenderer {
             if(!d.text.isEmpty())out.add(d);
         } return out;
     }
-    private static int speakerKind(String speaker,String mapping){\n        if(mapping!=null)for(String pair:mapping.split("[;\\n]")){int eq=pair.indexOf("=");if(eq>0&&pair.substring(0,eq).trim().equalsIgnoreCase(speaker.trim())){String v=pair.substring(eq+1).toLowerCase(Locale.ROOT);if(v.contains("anak laki"))return BOY;if(v.contains("anak perempuan"))return GIRL;if(v.contains("pria")||v.contains("laki")||v.contains("male"))return ADULT_MALE;if(v.contains("wanita")||v.contains("perempuan")||v.contains("female"))return ADULT_FEMALE;if(v.contains("narator"))return NARRATOR;}}
+    private static int speakerKind(String speaker,String mapping){
+        if(mapping!=null)for(String pair:mapping.split("[;\\n]")){int eq=pair.indexOf("=");if(eq>0&&pair.substring(0,eq).trim().equalsIgnoreCase(speaker.trim())){String v=pair.substring(eq+1).toLowerCase(Locale.ROOT);if(v.contains("anak laki"))return BOY;if(v.contains("anak perempuan"))return GIRL;if(v.contains("pria")||v.contains("laki")||v.contains("male"))return ADULT_MALE;if(v.contains("wanita")||v.contains("perempuan")||v.contains("female"))return ADULT_FEMALE;if(v.contains("narator"))return NARRATOR;}}
         String n=speaker.toLowerCase(Locale.ROOT);
         if(n.contains("lintang")||n.contains("anak perempuan")||n.contains("putri")||n.contains("girl"))return GIRL;
         if(n.contains("zhafran")||n.contains("anak laki")||n.contains("putra")||n.contains("boy"))return BOY;
