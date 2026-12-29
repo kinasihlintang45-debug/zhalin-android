@@ -73,7 +73,13 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
-        if(requestCode==PHOTO_REQUEST && resultCode==RESULT_OK && data!=null && data.getData()!=null) {\n            Uri u=data.getData();\n            try { getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch(Exception ignored) {}\n            getSharedPreferences(PREFS,MODE_PRIVATE).edit().putString(photoKey(pendingPhotoCharacter),u.toString()).apply();\n            toast("Foto referensi "+pendingPhotoCharacter+" tersimpan privat di HP. Foto menjadi panduan visual; kemiripan wajah belum dijamin."); return;\n        }\n        if(requestCode==DEVICE_AUTH_REQUEST) {
+        if(requestCode==PHOTO_REQUEST && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
+            Uri u=data.getData();
+            try { getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch(Exception ignored) {}
+            getSharedPreferences(PREFS,MODE_PRIVATE).edit().putString(photoKey(pendingPhotoCharacter),u.toString()).apply();
+            toast("Foto referensi "+pendingPhotoCharacter+" tersimpan privat di HP. Foto menjadi panduan visual; kemiripan wajah belum dijamin."); return;
+        }
+        if(requestCode==DEVICE_AUTH_REQUEST) {
             if(resultCode==RESULT_OK) showMainUi();
             else { Toast.makeText(this,"Akses ZHALIN ditolak.",Toast.LENGTH_SHORT).show(); finish(); }
         }
@@ -217,7 +223,8 @@ public class MainActivity extends Activity {
             }).show();
         }catch(Exception ex){toast("Data draft tidak dapat dibaca.");}
     }
-    private String photoKey(String character){String project=projectName==null?"":projectName.getText().toString().trim();if(project.isEmpty())project="Proyek baru";return "photo_"+project+"_"+character;}\n    private void characterPhotoMenu() {
+    private String photoKey(String character){String project=projectName==null?"":projectName.getText().toString().trim();if(project.isEmpty())project="Proyek baru";return "photo_"+project+"_"+character;}
+    private void characterPhotoMenu() {
         String[] people={"Tokoh 1","Tokoh 2","Tokoh 3","Tokoh 4","Tokoh 5","Tokoh 6"};
         new android.app.AlertDialog.Builder(this).setTitle("Foto referensi karakter")
           .setItems(people,(d,which)->{
@@ -270,7 +277,8 @@ public class MainActivity extends Activity {
         final String spoken = dialogue.getText().toString().trim();
         final String selectedStyle = style.getSelectedItem().toString();
         final int seconds = durationSeconds();
-        final int voiceStyle = voice.getSelectedItemPosition();\n        final String voiceMap = speakerVoices.getText().toString().trim();
+        final int voiceStyle = voice.getSelectedItemPosition();
+        final String voiceMap = speakerVoices.getText().toString().trim();
         renderButton.setEnabled(false);
         status.setText("Menyiapkan suara dan adegan di HP. Proses dapat memerlukan beberapa menit...");
         worker.execute(() -> {
