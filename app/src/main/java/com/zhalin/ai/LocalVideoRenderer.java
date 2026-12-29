@@ -100,8 +100,8 @@ final class LocalVideoRenderer {
         if(n.contains("ayah")||n.contains("bapak")||n.contains("papa")||n.contains("pria")||n.contains("father"))return ADULT_MALE;
         return NARRATOR;
     }
-    private static PcmAudio synthesizeDialogue(Context context,String text,File work,int voiceStyle)throws Exception{
-        List<DialogueLine> lines=parseDialogue(text);if(lines.isEmpty())throw new IOException("Tuliskan dialog dengan format Nama Tokoh: kalimat.");
+    private static PcmAudio synthesizeDialogue(Context context,String text,File work,int voiceStyle,String mapping)throws Exception{
+        List<DialogueLine> lines=parseDialogue(text,mapping);if(lines.isEmpty())throw new IOException("Tuliskan dialog dengan format Nama Tokoh: kalimat.");
         CountDownLatch ready=new CountDownLatch(1);final int[] init={-999};
         TextToSpeech tts=new TextToSpeech(context.getApplicationContext(),st->{init[0]=st;ready.countDown();});
         try{
