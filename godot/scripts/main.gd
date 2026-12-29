@@ -10,6 +10,7 @@ var dialogue_index := 0
 var dialogue_lines: Array[Dictionary] = []
 var character_roots: Array[Node3D] = []
 var mouth_nodes: Array[MeshInstance3D] = []
+var gesture_nodes: Array[Dictionary] = []
 var speaker_indices: Dictionary = {}
 var stage: Node3D
 var subtitle_label: Label
@@ -47,6 +48,17 @@ func _process(delta: float) -> void:
 		var speaking := i == active_speaker
 		mouth_nodes[i].scale.y = 2.7 if speaking and int(elapsed * 8.0) % 2 == 0 else 0.65
 		root.scale = Vector3.ONE * (1.035 if speaking else 1.0)
+		var rig: Dictionary = gesture_nodes[i]
+		var arms: Array = rig["arms"]
+		var legs: Array = rig["legs"]
+		for arm_index in range(arms.size()):
+			var arm: MeshInstance3D = arms[arm_index]
+			var side := -1.0 if arm_index == 0 else 1.0
+			var gesture := sin(elapsed * 5.0 + float(i)) * 0.16 if speaking else sin(elapsed * 1.6 + float(i)) * 0.025
+			arm.rotation.z = side * (-0.18 + gesture)
+		for leg_index in range(legs.size()):
+			var leg: MeshInstance3D = legs[leg_index]
+			leg.rotation.z = sin(elapsed * 2.0 + float(leg_index) + float(i)) * (0.035 if not speaking else 0.07)
 
 func _load_sample() -> void:
 	title_input.text = "Cerita Baru"
@@ -119,6 +131,7 @@ func _build_story() -> void:
 		child.queue_free()
 	character_roots.clear()
 	mouth_nodes.clear()
+	gesture_nodes.clear()
 	speaker_indices.clear()
 	dialogue_lines.clear()
 	dialogue_index = 0
@@ -204,12 +217,17 @@ func _create_character(label: String, origin: Vector3, shirt_color: Color, index
 	var mouth_mat := _material(Color("#713d3a"))
 	_add_capsule(root, 0.28, 0.88, shirt, Vector3(0.0, 1.02, 0.0))
 	_add_capsule(root, 0.13, 0.52, pants, Vector3(0.0, 0.55, 0.0))
+	var arms: Array[MeshInstance3D] = []
+	var legs: Array[MeshInstance3D] = []
 	for side in [-1.0, 1.0]:
 		var arm_node := _add_mesh(root, _capsule_mesh(0.095, 0.66), skin, Vector3(side * 0.36, 1.05, 0.0))
 		arm_node.rotation.z = side * -0.18
+		arms.append(arm_node)
 		_add_sphere(root, 0.115, skin, Vector3(side * 0.39, 0.69, 0.0))
 		var leg_node := _add_mesh(root, _capsule_mesh(0.125, 0.68), pants, Vector3(side * 0.16, 0.22, 0.0))
 		leg_node.rotation.z = side * 0.035
+		legs.append(leg_node)
+	gesture_nodes.append({"arms": arms, "legs": legs})
 	_add_sphere(root, 0.34, skin, Vector3(0.0, 1.82, 0.0))
 	_add_sphere(root, 0.355, hair, Vector3(0.0, 2.035, -0.015), Vector3(1.0, 0.62, 1.0))
 	for side in [-1.0, 1.0]:
