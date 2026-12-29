@@ -116,7 +116,7 @@ public class MainActivity extends Activity {
         status=new TextView(this); status.setTextColor(Color.rgb(120,220,180));
         status.setTextSize(13); status.setPadding(4,14,4,14); root.addView(status);
         TextView notice=new TextView(this);
-        notice.setText("Mesin lokal membuat video MP4 dari kartu adegan sinematik dan narasi suara Text-to-Speech Android. Hasil ini belum berupa video generatif AI dengan manusia atau gerakan realistis. Suara Bahasa Indonesia mengikuti dukungan mesin TTS di HP dan mungkin memerlukan unduhan data suara. ZHALIN tidak meminta izin membaca pesan, panggilan, kontak, galeri, atau notifikasi.");
+        notice.setText("Mesin animasi 2D lokal: karakter ilustrasi, sepeda, Vespa, latar halaman, dan gerakan adegan sederhana dianimasikan langsung di HP. Ini belum video AI realistis atau lip-sync. Suara menggunakan Text-to-Speech Android. ZHALIN tidak meminta izin membaca pesan, panggilan, kontak, galeri, atau notifikasi.");
         notice.setTextColor(Color.LTGRAY); notice.setTextSize(12); root.addView(notice);
         setContentView(scroll);
     }
@@ -139,7 +139,7 @@ public class MainActivity extends Activity {
             "\nDURASI: "+duration.getSelectedItem()+"\nVISUAL: "+style.getSelectedItem()+
             "\nSUARA: "+voice.getSelectedItem()+"\n\n"+makeScenes()+
             "\n\nDIALOG: "+(words.isEmpty()?"Narasi bahasa Indonesia berdasarkan adegan":words)+
-            "\n\nCatatan: renderer awal menghasilkan kartu adegan dan audio, belum video generatif AI.");
+            "\n\nCatatan: versi ini menghasilkan animasi 2D ilustratif sederhana; belum menghasilkan manusia realistis atau lip-sync AI.");
     }
     private String voiceId() {
         return voice.getSelectedItemPosition()>=3?"id-ID-ArdiNeural":"id-ID-GadisNeural";
