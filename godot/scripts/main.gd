@@ -61,9 +61,9 @@ func _process(delta: float) -> void:
 			leg.rotation.z = sin(elapsed * 2.0 + float(leg_index) + float(i)) * (0.035 if not speaking else 0.07)
 
 func _load_sample() -> void:
-	title_input.text = "Cerita Baru"
-	cast_input.text = "Raka\nSari\nBimo"
-	dialogue_input.text = "Raka: Ayo kita mulai petualangan!\nSari: Aku sudah siap.\nBimo: Tunggu aku!"
+	title_input.text = "Sepeda, Vespa Tua, dan Makan Siang"
+	cast_input.text = "Ayah\nZhafran\nLintang"
+	dialogue_input.text = "Zhafran: Yah, ayo kita bersepeda!\nLintang: Aku ikut Ayah!\nAyah: Baik, kita berangkat bersama.\nZhafran: Lihat, Lintang! Aku bisa lebih cepat!\nLintang: Tunggu aku, Kak!"
 	_build_story()
 
 func _create_editor_ui() -> void:
@@ -206,6 +206,10 @@ func _create_camera() -> void:
 func _create_character(label: String, origin: Vector3, shirt_color: Color, index: int) -> void:
 	var root := Node3D.new()
 	root.position = origin
+	var is_father := label.to_lower() == "ayah"
+	var is_girl := label.to_lower() == "lintang"
+	var is_boy := label.to_lower() == "zhafran"
+	root.scale = Vector3.ONE * (1.16 if is_father else (0.82 if is_girl else (0.88 if is_boy else 1.0)))
 	stage.add_child(root)
 	character_roots.append(root)
 	speaker_indices[label] = index
@@ -213,6 +217,8 @@ func _create_character(label: String, origin: Vector3, shirt_color: Color, index
 	var shirt := _material(shirt_color)
 	var pants := _material(Color("#35465e"))
 	var hair := _material(Color("#242329"))
+	if is_girl:
+		hair = _material(Color("#211d20"))
 	var eye := _material(Color("#242329"))
 	var mouth_mat := _material(Color("#713d3a"))
 	_add_capsule(root, 0.28, 0.88, shirt, Vector3(0.0, 1.02, 0.0))
@@ -230,6 +236,15 @@ func _create_character(label: String, origin: Vector3, shirt_color: Color, index
 	gesture_nodes.append({"arms": arms, "legs": legs})
 	_add_sphere(root, 0.34, skin, Vector3(0.0, 1.82, 0.0))
 	_add_sphere(root, 0.355, hair, Vector3(0.0, 2.035, -0.015), Vector3(1.0, 0.62, 1.0))
+	if is_girl:
+		_add_sphere(root, 0.16, hair, Vector3(-0.30, 1.78, -0.015), Vector3(0.75, 1.35, 0.85))
+		_add_sphere(root, 0.16, hair, Vector3(0.30, 1.78, -0.015), Vector3(0.75, 1.35, 0.85))
+	if is_father:
+		var ink := _material(Color("#30343b"))
+		for side in [-1.0, 1.0]:
+			for mark in range(3):
+				var tattoo := _add_sphere(root, 0.035, ink, Vector3(side * (0.36 + float(mark) * 0.012), 0.91 + float(mark) * 0.10, 0.088), Vector3(1.0, 1.8, 0.35))
+				tattoo.rotation.z = side * 0.25
 	for side in [-1.0, 1.0]:
 		_add_sphere(root, 0.047, eye, Vector3(side * 0.125, 1.86, 0.296), Vector3(1.0, 1.15, 0.45))
 	_add_sphere(root, 0.045, skin, Vector3(0.0, 1.75, 0.32))
