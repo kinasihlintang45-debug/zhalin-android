@@ -47,6 +47,7 @@ jobs:
 
       - name: Convert rendered 3D video to MP4 and verify
         run: |
+          mkdir -p artifacts
           ffmpeg -y -i /tmp/zhalin-3d.avi -c:v libx264 -pix_fmt yuv420p \
             -preset veryfast -crf 20 -movflags +faststart artifacts/ZHALIN-3D-sample.mp4
           ffprobe -v error -select_streams v:0 \
