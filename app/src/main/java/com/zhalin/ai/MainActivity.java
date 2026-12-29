@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
-        if(requestCode==PHOTO_REQUEST && resultCode==RESULT_OK && data!=null && data.getData()!=null) {\n            Uri u=data.getData();\n            try { getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch(Exception ignored) {}\n            getSharedPreferences(PREFS,MODE_PRIVATE).edit().putString("photo_"+pendingPhotoCharacter,u.toString()).apply();\n            toast("Foto referensi "+pendingPhotoCharacter+" tersimpan privat di HP. Foto menjadi panduan visual; kemiripan wajah belum dijamin."); return;\n        }\n        if(requestCode==DEVICE_AUTH_REQUEST) {
+        if(requestCode==PHOTO_REQUEST && resultCode==RESULT_OK && data!=null && data.getData()!=null) {\n            Uri u=data.getData();\n            try { getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch(Exception ignored) {}\n            getSharedPreferences(PREFS,MODE_PRIVATE).edit().putString(photoKey(pendingPhotoCharacter),u.toString()).apply();\n            toast("Foto referensi "+pendingPhotoCharacter+" tersimpan privat di HP. Foto menjadi panduan visual; kemiripan wajah belum dijamin."); return;\n        }\n        if(requestCode==DEVICE_AUTH_REQUEST) {
             if(resultCode==RESULT_OK) showMainUi();
             else { Toast.makeText(this,"Akses ZHALIN ditolak.",Toast.LENGTH_SHORT).show(); finish(); }
         }
@@ -170,7 +170,10 @@ public class MainActivity extends Activity {
         o.put("characters",characters.getText().toString()); o.put("dialogue",dialogue.getText().toString());
         o.put("speakerVoices",speakerVoices.getText().toString());
         o.put("duration",duration.getSelectedItemPosition()); o.put("style",style.getSelectedItemPosition());
-        o.put("voice",voice.getSelectedItemPosition()); o.put("savedAt",System.currentTimeMillis());
+        o.put("voice",voice.getSelectedItemPosition());
+        JSONObject photos=new JSONObject(); String[] slots={"Tokoh 1","Tokoh 2","Tokoh 3","Tokoh 4","Tokoh 5","Tokoh 6"};
+        for(String slot:slots){String uri=getSharedPreferences(PREFS,MODE_PRIVATE).getString(photoKey(slot),"");if(!uri.isEmpty())photos.put(slot,uri);}
+        o.put("photos",photos); o.put("savedAt",System.currentTimeMillis());
         return o;
     }
     private void draftMenu() {
@@ -205,6 +208,7 @@ public class MainActivity extends Activity {
                     projectName.setText(o.optString("name"));prompt.setText(o.optString("prompt"));
                     characters.setText(o.optString("characters"));dialogue.setText(o.optString("dialogue"));
                     speakerVoices.setText(o.optString("speakerVoices"));
+                    JSONObject photos=o.optJSONObject("photos"); if(photos!=null){String[] slots={"Tokoh 1","Tokoh 2","Tokoh 3","Tokoh 4","Tokoh 5","Tokoh 6"};android.content.SharedPreferences.Editor pe=getSharedPreferences(PREFS,MODE_PRIVATE).edit();for(String slot:slots){String uri=photos.optString(slot,"");if(uri.isEmpty())pe.remove(photoKey(slot));else pe.putString(photoKey(slot),uri);}pe.apply();}
                     duration.setSelection(Math.max(0,Math.min(duration.getCount()-1,o.optInt("duration"))));
                     style.setSelection(Math.max(0,Math.min(style.getCount()-1,o.optInt("style"))));
                     voice.setSelection(Math.max(0,Math.min(voice.getCount()-1,o.optInt("voice"))));
@@ -213,12 +217,12 @@ public class MainActivity extends Activity {
             }).show();
         }catch(Exception ex){toast("Data draft tidak dapat dibaca.");}
     }
-    private void characterPhotoMenu() {
+    private String photoKey(String character){String project=projectName==null?"":projectName.getText().toString().trim();if(project.isEmpty())project="Proyek baru";return "photo_"+project+"_"+character;}\n    private void characterPhotoMenu() {
         String[] people={"Tokoh 1","Tokoh 2","Tokoh 3","Tokoh 4","Tokoh 5","Tokoh 6"};
         new android.app.AlertDialog.Builder(this).setTitle("Foto referensi karakter")
           .setItems(people,(d,which)->{
               pendingPhotoCharacter=people[which];
-              String key="photo_"+pendingPhotoCharacter;
+              String key=photoKey(pendingPhotoCharacter);
               String existing=getSharedPreferences(PREFS,MODE_PRIVATE).getString(key,"");
               String[] actions=existing.isEmpty()?new String[]{"Pilih foto"}:new String[]{"Ganti foto","Hapus foto"};
               new android.app.AlertDialog.Builder(this).setTitle(pendingPhotoCharacter).setItems(actions,(dd,choice)->{
