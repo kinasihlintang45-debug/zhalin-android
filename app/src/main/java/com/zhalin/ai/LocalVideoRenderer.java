@@ -124,7 +124,7 @@ final class LocalVideoRenderer {
                 if(all.sampleRate==0){all.sampleRate=p.sampleRate;all.channels=p.channels;}
                 else if(all.sampleRate!=p.sampleRate||all.channels!=p.channels)throw new IOException("Format suara dialog berbeda. Gunakan mesin Google Text-to-Speech yang sama.");
                 SpeechSpan span=new SpeechSpan();span.startSample=bytes.size()/(2*all.channels);bytes.write(p.pcm);span.endSample=bytes.size()/(2*all.channels);span.kind=line.kind;all.spans.add(span);
-                bytes.write(new byte[(int)(all.sampleRate*0.12f)*all.channels*2]);
+                bytes.write(new byte[(int)(all.sampleRate*0.32f)*all.channels*2]);
                 if(bytes.size()>24*1024*1024)throw new IOException("Dialog terlalu panjang untuk diproses di HP.");
             }
             all.pcm=bytes.toByteArray();return all;
@@ -138,8 +138,8 @@ final class LocalVideoRenderer {
             if(ok){tts.setVoice(v);break;}
         }}catch(Exception ignored){}
         float pitch,rate;
-        if(kind==ADULT_MALE){pitch=.78f;rate=.94f;}else if(kind==ADULT_FEMALE){pitch=1.12f;rate=1f;}
-        else if(kind==BOY){pitch=1.20f;rate=1.08f;}else if(kind==GIRL){pitch=1.38f;rate=1.02f;}
+        if(kind==ADULT_MALE){pitch=.96f;rate=.96f;}else if(kind==ADULT_FEMALE){pitch=1.04f;rate=.98f;}
+        else if(kind==BOY){pitch=1.12f;rate=1.03f;}else if(kind==GIRL){pitch=1.16f;rate=1.02f;}
         else{pitch=voiceStyle==2?.92f:voiceStyle==3?.82f:1f;rate=voiceStyle==1?1.12f:1f;}
         tts.setPitch(pitch);tts.setSpeechRate(rate);
     }
