@@ -32,6 +32,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	elapsed += delta
+	# Movie Maker renders a deterministic 18-second 3D sample, then exits cleanly.
+	if Engine.is_movie_maker_enabled() and elapsed >= 18.0:
+		get_tree().quit()
+		return
 	if dialogue_lines.is_empty() or character_roots.is_empty():
 		return
 	dialogue_elapsed += delta
@@ -74,6 +78,7 @@ func _create_editor_ui() -> void:
 	panel.anchor_right = 0.39
 	panel.anchor_top = 0.035
 	panel.anchor_bottom = 0.70
+	panel.visible = not Engine.is_movie_maker_enabled()
 	layer.add_child(panel)
 	var column := VBoxContainer.new()
 	panel.add_child(column)
