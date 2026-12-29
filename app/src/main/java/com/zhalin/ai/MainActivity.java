@@ -15,6 +15,9 @@ import android.content.ContentValues;
 import android.net.Uri;
 import android.view.Gravity;
 import android.widget.*;
+import android.view.MenuItem;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import java.io.*;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -25,7 +28,10 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
     private static final int DEVICE_AUTH_REQUEST = 7101;
     private boolean mainUiShown = false;
-    private EditText prompt, characters, dialogue;
+    private EditText prompt, characters, dialogue, projectName, speakerVoices;
+    private String pendingPhotoCharacter = "";
+    private static final int PHOTO_REQUEST = 7201;
+    private static final String PREFS = "zhalin_private_projects";
     private Spinner duration, style, voice;
     private TextView result, status;
     private Button renderButton;
@@ -67,7 +73,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
-        if(requestCode==DEVICE_AUTH_REQUEST) {
+        if(requestCode==PHOTO_REQUEST && resultCode==RESULT_OK && data!=null && data.getData()!=null) {\n            Uri u=data.getData();\n            try { getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch(Exception ignored) {}\n            getSharedPreferences(PREFS,MODE_PRIVATE).edit().putString("photo_"+pendingPhotoCharacter,u.toString()).apply();\n            toast("Foto referensi "+pendingPhotoCharacter+" tersimpan privat di HP. Foto menjadi panduan visual; kemiripan wajah belum dijamin."); return;\n        }\n        if(requestCode==DEVICE_AUTH_REQUEST) {
             if(resultCode==RESULT_OK) showMainUi();
             else { Toast.makeText(this,"Akses ZHALIN ditolak.",Toast.LENGTH_SHORT).show(); finish(); }
         }
@@ -83,12 +89,16 @@ public class MainActivity extends Activity {
         sub.setTextColor(Color.rgb(120,220,180)); sub.setTextSize(12); sub.setGravity(Gravity.CENTER);
         sub.setPadding(0,6,0,16); root.addView(sub);
 
+        root.addView(label("Nama proyek / cerita"));
+        projectName=field("Contoh: Petualangan di Hutan",1); root.addView(projectName);
         root.addView(label("1. Ceritakan video yang ingin dibuat"));
         prompt=field("Contoh: Dua saudara bermain di sawah saat sore hari...",4); root.addView(prompt);
         root.addView(label("2. Tokoh dan karakter"));
         characters=field("Nama tokoh, penampilan, pakaian, dan sifat",2); root.addView(characters);
         root.addView(label("3. Dialog yang harus diucapkan"));
         dialogue=field("Satu tokoh per baris, contoh:\\nAyah: Ayo pulang!\\nZhafran: Sebentar, Yah!\\nLintang: Aku lapar!",5); root.addView(dialogue);
+        root.addView(label("Suara khusus setiap tokoh (opsional)"));
+        speakerVoices=field("Contoh: Raka=Pria dewasa; Sari=Wanita dewasa; Bimo=Anak laki-laki; Nia=Anak perempuan",2); root.addView(speakerVoices);
         root.addView(label("4. Durasi video"));
         duration=choices(new String[]{"15 detik","30 detik","60 detik","90 detik"}); root.addView(duration);
         root.addView(label("5. Gaya visual"));
@@ -121,6 +131,109 @@ public class MainActivity extends Activity {
         setContentView(scroll);
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+    private void showProjectMenu(android.view.View anchor) {
+        PopupMenu menu=new PopupMenu(this,anchor);
+        menu.getMenu().add("Buat Prompt AI (Gemini / ChatGPT)");
+        menu.getMenu().add("Draft: simpan / buka proyek");
+        menu.getMenu().add("Foto referensi karakter");
+        menu.setOnMenuItemClickListener(item->{
+            String title=item.getTitle().toString();
+            if(title.startsWith("Buat Prompt")) promptAssistant();
+            else if(title.startsWith("Draft")) draftMenu();
+            else characterPhotoMenu();
+            return true;
+        });
+        menu.show();
+    }
+    private String makeAIPrompt() {
+        String name=projectName.getText().toString().trim();
+        return "Bantu saya mengembangkan proyek video ZHALIN AI berikut. Buat naskah yang siap diproduksi, daftar tokoh orisinal, ciri visual konsisten, pembagian adegan, gerakan kamera, ekspresi, efek suara, dan dialog Bahasa Indonesia. Berikan suara/karakter vokal berbeda untuk setiap tokoh. Jangan mengasumsikan tokoh Zhafran, Lintang, atau Ayah kecuali disebutkan.\n"+
+          "JUDUL: "+(name.isEmpty()?"Proyek baru":name)+"\nCERITA: "+prompt.getText()+"\nTOKOH: "+characters.getText()+"\nDIALOG AWAL: "+dialogue.getText()+"\nGAYA VISUAL: "+style.getSelectedItem()+"\nDURASI: "+duration.getSelectedItem()+"\nSUASANA SUARA: "+voice.getSelectedItem()+"\n"+
+          "Susun hasil dengan format dialog satu tokoh per baris: Nama Tokoh: kalimat.";
+    }
+    private void promptAssistant() {
+        String draft=makeAIPrompt();
+        new android.app.AlertDialog.Builder(this).setTitle("Buat prompt dengan AI")
+          .setMessage("Pilih aplikasi Gemini atau ChatGPT melalui menu berbagi. ZHALIN tidak memakai API berbayar atau menyimpan kata sandi. Setelah AI memberi hasil, salin hasilnya lalu tempel ke kolom dialog/naskah ZHALIN.")
+          .setPositiveButton("Pilih Gemini / ChatGPT",(d,w)->{
+              Intent share=new Intent(Intent.ACTION_SEND); share.setType("text/plain");
+              share.putExtra(Intent.EXTRA_TEXT,draft);
+              startActivity(Intent.createChooser(share,"Kirim prompt ke aplikasi AI"));
+          }).setNeutralButton("Salin prompt",(d,w)->{
+              ClipboardManager cm=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
+              cm.setPrimaryClip(ClipData.newPlainText("Prompt ZHALIN",draft)); toast("Prompt disalin. Buka Gemini atau ChatGPT lalu tempel.");
+          }).setNegativeButton("Batal",null).show();
+    }
+    private JSONObject currentProject() throws Exception {
+        JSONObject o=new JSONObject();
+        o.put("name",projectName.getText().toString()); o.put("prompt",prompt.getText().toString());
+        o.put("characters",characters.getText().toString()); o.put("dialogue",dialogue.getText().toString());
+        o.put("speakerVoices",speakerVoices.getText().toString());
+        o.put("duration",duration.getSelectedItemPosition()); o.put("style",style.getSelectedItemPosition());
+        o.put("voice",voice.getSelectedItemPosition()); o.put("savedAt",System.currentTimeMillis());
+        return o;
+    }
+    private void draftMenu() {
+        String[] actions={"Simpan proyek saat ini","Buka draft tersimpan"};
+        new android.app.AlertDialog.Builder(this).setTitle("Draft proyek")
+          .setItems(actions,(d,which)->{if(which==0)saveDraft();else openDraft();}).show();
+    }
+    private void saveDraft() {
+        final EditText name=field("Nama draft",1); name.setText(projectName.getText());
+        new android.app.AlertDialog.Builder(this).setTitle("Simpan draft").setView(name)
+          .setPositiveButton("Simpan",(d,w)->{
+              try {
+                  JSONObject o=currentProject(); String n=name.getText().toString().trim();
+                  if(n.isEmpty())n="Proyek "+new java.text.SimpleDateFormat("dd-MM HH:mm",java.util.Locale.getDefault()).format(new java.util.Date());
+                  o.put("name",n);
+                  android.content.SharedPreferences p=getSharedPreferences(PREFS,MODE_PRIVATE);
+                  JSONArray a=new JSONArray(p.getString("drafts","[]")); JSONArray next=new JSONArray(); boolean replaced=false;
+                  for(int i=0;i<a.length();i++){JSONObject old=a.getJSONObject(i);if(old.optString("name").equals(n)){if(!replaced){next.put(o);replaced=true;}}else next.put(old);}
+                  if(!replaced)next.put(o);
+                  p.edit().putString("drafts",next.toString()).apply(); projectName.setText(n);
+                  toast("Draft disimpan secara lokal di HP.");
+              }catch(Exception ex){toast("Draft gagal disimpan: "+ex.getMessage());}
+          }).setNegativeButton("Batal",null).show();
+    }
+    private void openDraft() {
+        try {
+            JSONArray a=new JSONArray(getSharedPreferences(PREFS,MODE_PRIVATE).getString("drafts","[]"));
+            if(a.length()==0){toast("Belum ada draft tersimpan.");return;}
+            String[] names=new String[a.length()];for(int i=0;i<a.length();i++)names[i]=a.getJSONObject(i).optString("name","Draft");
+            new android.app.AlertDialog.Builder(this).setTitle("Pilih draft").setItems(names,(d,which)->{
+                try {JSONObject o=a.getJSONObject(which);
+                    projectName.setText(o.optString("name"));prompt.setText(o.optString("prompt"));
+                    characters.setText(o.optString("characters"));dialogue.setText(o.optString("dialogue"));
+                    speakerVoices.setText(o.optString("speakerVoices"));
+                    duration.setSelection(Math.max(0,Math.min(duration.getCount()-1,o.optInt("duration"))));
+                    style.setSelection(Math.max(0,Math.min(style.getCount()-1,o.optInt("style"))));
+                    voice.setSelection(Math.max(0,Math.min(voice.getCount()-1,o.optInt("voice"))));
+                    result.setText("");toast("Draft dibuka.");
+                }catch(Exception ex){toast("Draft tidak dapat dibuka.");}
+            }).show();
+        }catch(Exception ex){toast("Data draft tidak dapat dibaca.");}
+    }
+    private void characterPhotoMenu() {
+        String[] people={"Tokoh 1","Tokoh 2","Tokoh 3","Tokoh 4","Tokoh 5","Tokoh 6"};
+        new android.app.AlertDialog.Builder(this).setTitle("Foto referensi karakter")
+          .setItems(people,(d,which)->{
+              pendingPhotoCharacter=people[which];
+              String key="photo_"+pendingPhotoCharacter;
+              String existing=getSharedPreferences(PREFS,MODE_PRIVATE).getString(key,"");
+              String[] actions=existing.isEmpty()?new String[]{"Pilih foto"}:new String[]{"Ganti foto","Hapus foto"};
+              new android.app.AlertDialog.Builder(this).setTitle(pendingPhotoCharacter).setItems(actions,(dd,choice)->{
+                  if(existing.isEmpty()||choice==0)pickCharacterPhoto();
+                  else {getSharedPreferences(PREFS,MODE_PRIVATE).edit().remove(key).apply();toast("Foto referensi dihapus dari ZHALIN.");}
+              }).show();
+          }).show();
+    }
+    private void pickCharacterPhoto() {
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("image/*");
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try{startActivityForResult(i,PHOTO_REQUEST);}catch(Exception ex){toast("Pemilih foto tidak tersedia.");}
+    }
+    @Override protected void onResume(){super.onResume();}
+
     private String makeScenes() {
         String idea=prompt.getText().toString().trim();
         String people=characters.getText().toString().trim();
@@ -153,12 +266,12 @@ public class MainActivity extends Activity {
         final String spoken = dialogue.getText().toString().trim();
         final String selectedStyle = style.getSelectedItem().toString();
         final int seconds = durationSeconds();
-        final int voiceStyle = voice.getSelectedItemPosition();
+        final int voiceStyle = voice.getSelectedItemPosition();\n        final String voiceMap = speakerVoices.getText().toString().trim();
         renderButton.setEnabled(false);
         status.setText("Menyiapkan suara dan adegan di HP. Proses dapat memerlukan beberapa menit...");
         worker.execute(() -> {
             try {
-                File rendered = LocalVideoRenderer.render(this, idea, people, spoken, seconds, selectedStyle, voiceStyle);
+                File rendered = LocalVideoRenderer.render(this, idea, people, spoken, seconds, selectedStyle, voiceStyle, voiceMap);
                 Uri saved;
                 try (InputStream input = new FileInputStream(rendered)) { saved = saveVideo(input); }
                 runOnUiThread(() -> {
