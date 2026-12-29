@@ -139,19 +139,19 @@ public class MainActivity extends Activity {
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     private void showProjectMenu(android.view.View anchor) {
         PopupMenu menu=new PopupMenu(this,anchor);
-        menu.getMenu().add("Buat Prompt AI (Gemini / ChatGPT)");
+        menu.getMenu().add("Proyek baru");\n        menu.getMenu().add("Buat Prompt AI (Gemini / ChatGPT)");
         menu.getMenu().add("Draft: simpan / buka proyek");
         menu.getMenu().add("Foto referensi karakter");
         menu.setOnMenuItemClickListener(item->{
             String title=item.getTitle().toString();
-            if(title.startsWith("Buat Prompt")) promptAssistant();
+            if(title.equals("Proyek baru")) newProject();\n            else if(title.startsWith("Buat Prompt")) promptAssistant();
             else if(title.startsWith("Draft")) draftMenu();
             else characterPhotoMenu();
             return true;
         });
         menu.show();
     }
-    private String makeAIPrompt() {
+    private void newProject(){\n        projectName.setText("");prompt.setText("");characters.setText("");dialogue.setText("");speakerVoices.setText("");\n        duration.setSelection(0);style.setSelection(0);voice.setSelection(0);result.setText("");status.setText("Proyek baru siap.");\n    }\n    private String makeAIPrompt() {
         String name=projectName.getText().toString().trim();
         return "Bantu saya mengembangkan proyek video ZHALIN AI berikut. Buat naskah yang siap diproduksi, daftar tokoh orisinal, ciri visual konsisten, pembagian adegan, gerakan kamera, ekspresi, efek suara, dan dialog Bahasa Indonesia. Berikan suara/karakter vokal berbeda untuk setiap tokoh. Jangan mengasumsikan tokoh Zhafran, Lintang, atau Ayah kecuali disebutkan.\n"+
           "JUDUL: "+(name.isEmpty()?"Proyek baru":name)+"\nCERITA: "+prompt.getText()+"\nTOKOH: "+characters.getText()+"\nDIALOG AWAL: "+dialogue.getText()+"\nGAYA VISUAL: "+style.getSelectedItem()+"\nDURASI: "+duration.getSelectedItem()+"\nSUASANA SUARA: "+voice.getSelectedItem()+"\n"+
