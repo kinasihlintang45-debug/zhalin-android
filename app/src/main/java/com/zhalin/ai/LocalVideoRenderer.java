@@ -17,6 +17,7 @@ import android.view.Gravity;
 import android.os.Bundle;
 
 import java.io.File;
+import java.io.ByteArrayOutputStream;
 import java.io.RandomAccessFile;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -67,8 +68,8 @@ final class LocalVideoRenderer {
 
         String spoken = dialogue == null || dialogue.trim().isEmpty() ? story : dialogue;
         if (spoken.length() > 3500) spoken = spoken.substring(0, 3500);
-        synthesize(context, spoken, wav, voiceStyle);
-        PcmAudio pcm = readWav(wav);
+        PcmAudio pcm = synthesizeDialogue(context, spoken, work, voiceStyle);
+        writeWav(wav, pcm);
         Encoded video = encodeVideo(story, characters, dialogue, style, seconds, pcm);
         Encoded audio = encodeAudio(pcm);
         mux(mp4, video, audio);
@@ -77,53 +78,86 @@ final class LocalVideoRenderer {
         return mp4;
     }
 
-    private static void synthesize(Context context, String text, File output, int voiceStyle) throws Exception {
-        CountDownLatch initialized = new CountDownLatch(1);
-        CountDownLatch completed = new CountDownLatch(1);
-        final int[] initStatus = {-999};
-        final int[] synthStatus = {TextToSpeech.ERROR};
-        final boolean[] failed = {false};
-
-        TextToSpeech tts = new TextToSpeech(context.getApplicationContext(), status -> {
-            initStatus[0] = status;
-            initialized.countDown();
-        });
-        try {
-            if (!initialized.await(25, TimeUnit.SECONDS)) throw new IOException("Mesin suara Android tidak merespons.");
-            if (initStatus[0] != TextToSpeech.SUCCESS) throw new IOException("Mesin Text-to-Speech tidak tersedia di HP.");
-            int language = tts.setLanguage(new Locale("id", "ID"));
-            if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
-                throw new IOException("Pasang data suara Bahasa Indonesia pada pengaturan Text-to-Speech HP.");
+    private static final int ADULT_MALE=0, ADULT_FEMALE=1, BOY=2, GIRL=3, NARRATOR=4;
+    private static final class DialogueLine { String speaker,text; int kind; }
+    private static final class SpeechSpan { int startSample,endSample,kind; }
+    private static List<DialogueLine> parseDialogue(String text) {
+        List<DialogueLine> out=new ArrayList<>();
+        for(String row:text.split("\\r?\\n")) {
+            String v=row.trim(); if(v.isEmpty()) continue; int c=v.indexOf(':'); if(c<1||c>28)c=v.indexOf('：');
+            DialogueLine d=new DialogueLine();
+            if(c>0&&c<29){d.speaker=v.substring(0,c).trim();d.text=v.substring(c+1).trim();d.kind=speakerKind(d.speaker);}
+            else{d.speaker="Narator";d.text=v;d.kind=NARRATOR;}
+            if(!d.text.isEmpty())out.add(d);
+        } return out;
+    }
+    private static int speakerKind(String speaker){
+        String n=speaker.toLowerCase(Locale.ROOT);
+        if(n.contains("lintang")||n.contains("anak perempuan")||n.contains("putri")||n.contains("girl"))return GIRL;
+        if(n.contains("zhafran")||n.contains("anak laki")||n.contains("putra")||n.contains("boy"))return BOY;
+        if(n.contains("ibu")||n.contains("mama")||n.contains("bunda")||n.contains("wanita")||n.contains("mother"))return ADULT_FEMALE;
+        if(n.contains("ayah")||n.contains("bapak")||n.contains("papa")||n.contains("pria")||n.contains("father"))return ADULT_MALE;
+        return NARRATOR;
+    }
+    private static PcmAudio synthesizeDialogue(Context context,String text,File work,int voiceStyle)throws Exception{
+        List<DialogueLine> lines=parseDialogue(text);if(lines.isEmpty())throw new IOException("Tuliskan dialog dengan format Nama Tokoh: kalimat.");
+        CountDownLatch ready=new CountDownLatch(1);final int[] init={-999};
+        TextToSpeech tts=new TextToSpeech(context.getApplicationContext(),st->{init[0]=st;ready.countDown();});
+        try{
+            if(!ready.await(25,TimeUnit.SECONDS)||init[0]!=TextToSpeech.SUCCESS)throw new IOException("Mesin Text-to-Speech tidak tersedia di HP.");
+            int lang=tts.setLanguage(new Locale("id","ID"));
+            if(lang==TextToSpeech.LANG_MISSING_DATA||lang==TextToSpeech.LANG_NOT_SUPPORTED)throw new IOException("Pasang data suara Bahasa Indonesia pada pengaturan Text-to-Speech HP.");
+            PcmAudio all=new PcmAudio();ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+            for(int k=0;k<lines.size();k++){
+                DialogueLine line=lines.get(k);setSpeakerVoice(tts,line.kind,voiceStyle);
+                File part=new File(work,"dialog-"+k+".wav");if(part.exists())part.delete();
+                CountDownLatch done=new CountDownLatch(1);final boolean[] failed={false};final String id="zhalin-"+k+"-"+System.currentTimeMillis();
+                tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
+                    @Override public void onStart(String u){}
+                    @Override public void onDone(String u){if(id.equals(u))done.countDown();}
+                    @Override public void onError(String u){if(id.equals(u)){failed[0]=true;done.countDown();}}
+                    @Override public void onError(String u,int e){if(id.equals(u)){failed[0]=true;done.countDown();}}
+                });
+                if(tts.synthesizeToFile(line.text,new Bundle(),part,id)!=TextToSpeech.SUCCESS)throw new IOException("Gagal membuat suara "+line.speaker+".");
+                if(!done.await(90,TimeUnit.SECONDS)||failed[0]||!part.exists()||part.length()<44)throw new IOException("Suara dialog "+line.speaker+" gagal dibuat.");
+                PcmAudio p=readWav(part);part.delete();
+                if(all.sampleRate==0){all.sampleRate=p.sampleRate;all.channels=p.channels;}
+                else if(all.sampleRate!=p.sampleRate||all.channels!=p.channels)throw new IOException("Format suara dialog berbeda. Gunakan mesin Google Text-to-Speech yang sama.");
+                SpeechSpan span=new SpeechSpan();span.startSample=bytes.size()/(2*all.channels);bytes.write(p.pcm);span.endSample=bytes.size()/(2*all.channels);span.kind=line.kind;all.spans.add(span);
+                bytes.write(new byte[(int)(all.sampleRate*0.12f)*all.channels*2]);
+                if(bytes.size()>24*1024*1024)throw new IOException("Dialog terlalu panjang untuk diproses di HP.");
             }
-            tts.setSpeechRate(voiceStyle == 1 ? 1.12f : voiceStyle == 2 ? 0.88f : voiceStyle == 3 ? 0.92f : 1.0f);
-            tts.setPitch(voiceStyle == 1 ? 1.12f : voiceStyle == 2 ? 0.92f : voiceStyle == 3 ? 0.82f : 1.0f);
-            final String id = "zhalin-" + System.currentTimeMillis();
-            tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                @Override public void onStart(String utteranceId) {}
-                @Override public void onDone(String utteranceId) {
-                    if (id.equals(utteranceId)) completed.countDown();
-                }
-                @Override public void onError(String utteranceId) {
-                    if (id.equals(utteranceId)) { failed[0] = true; completed.countDown(); }
-                }
-                @Override public void onError(String utteranceId, int errorCode) {
-                    if (id.equals(utteranceId)) { failed[0] = true; completed.countDown(); }
-                }
-            });
-            synthStatus[0] = tts.synthesizeToFile(text, new Bundle(), output, id);
-            if (synthStatus[0] != TextToSpeech.SUCCESS) throw new IOException("Mesin suara gagal memulai narasi.");
-            if (!completed.await(150, TimeUnit.SECONDS)) throw new IOException("Pembuatan suara terlalu lama. Coba dialog yang lebih singkat.");
-            if (failed[0] || !output.exists() || output.length() < 44) throw new IOException("Suara gagal dibuat. Periksa mesin TTS dan data Bahasa Indonesia.");
-        } finally {
-            tts.stop();
-            tts.shutdown();
+            all.pcm=bytes.toByteArray();return all;
+        }finally{tts.stop();tts.shutdown();}
+    }
+    private static void setSpeakerVoice(TextToSpeech tts,int kind,int voiceStyle){
+        String gender=(kind==ADULT_MALE||kind==BOY)?"male":"female";
+        try{for(android.speech.tts.Voice v:tts.getVoices()){
+            String n=v.getName().toLowerCase(Locale.ROOT);if(!"id".equals(v.getLocale().getLanguage()))continue;
+            boolean ok=gender.equals("female")?(n.contains("female")||n.contains("woman")||n.contains("feminine")):((n.contains("male")&&!n.contains("female"))||n.contains("masculine")||n.contains("man-"));
+            if(ok){tts.setVoice(v);break;}
+        }}catch(Exception ignored){}
+        float pitch,rate;
+        if(kind==ADULT_MALE){pitch=.78f;rate=.94f;}else if(kind==ADULT_FEMALE){pitch=1.12f;rate=1f;}
+        else if(kind==BOY){pitch=1.20f;rate=1.08f;}else if(kind==GIRL){pitch=1.38f;rate=1.02f;}
+        else{pitch=voiceStyle==2?.92f:voiceStyle==3?.82f:1f;rate=voiceStyle==1?1.12f:1f;}
+        tts.setPitch(pitch);tts.setSpeechRate(rate);
+    }
+    private static void writeWav(File f,PcmAudio p)throws IOException{
+        int n=p.pcm.length;try(java.io.FileOutputStream o=new java.io.FileOutputStream(f)){
+            o.write(new byte[]{'R','I','F','F'});le32(o,36+n);o.write(new byte[]{'W','A','V','E','f','m','t',' '});le32(o,16);le16(o,1);
+            le16(o,p.channels);le32(o,p.sampleRate);le32(o,p.sampleRate*p.channels*2);le16(o,p.channels*2);le16(o,16);
+            o.write(new byte[]{'d','a','t','a'});le32(o,n);o.write(p.pcm);
         }
     }
+    private static void le16(java.io.OutputStream o,int v)throws IOException{o.write(v&255);o.write((v>>8)&255);}
+    private static void le32(java.io.OutputStream o,int v)throws IOException{le16(o,v&65535);le16(o,(v>>>16)&65535);}
 
     private static final class PcmAudio {
         byte[] pcm;
         int sampleRate;
         int channels;
+        List<SpeechSpan> spans=new ArrayList<>();
     }
 
     private static PcmAudio readWav(File file) throws Exception {
@@ -207,8 +241,9 @@ final class LocalVideoRenderer {
                 if (buffer == null) throw new IOException("Buffer video tidak tersedia.");
                 buffer.clear();
                 int scene = Math.min(2, (frame * 3) / totalFrames);
-                float mouth = mouthLevel(pcm, frame);
-                drawScene(canvas, paint, story, characters, dialogue, style, scene, frame, totalFrames, mouth);
+                float maleMouth=mouthLevel(pcm,frame,ADULT_MALE), femaleMouth=mouthLevel(pcm,frame,ADULT_FEMALE);
+                float boyMouth=mouthLevel(pcm,frame,BOY), girlMouth=mouthLevel(pcm,frame,GIRL), narratorMouth=mouthLevel(pcm,frame,NARRATOR);
+                drawScene(canvas,paint,story,characters,dialogue,style,scene,frame,totalFrames,maleMouth,femaleMouth,boyMouth,girlMouth,narratorMouth);
                 writeYuv(bitmap, buffer, color);
                 long pts = frame * 1000000L / FPS;
                 codec.queueInputBuffer(input, 0, buffer.position(), pts, 0);
@@ -236,7 +271,7 @@ final class LocalVideoRenderer {
     }
 
     private static void drawScene(Canvas c, Paint p, String story, String characters, String dialogue,
-                                  String style, int scene, int frame, int total, float mouth) {
+                                  String style,int scene,int frame,int total,float maleMouth,float femaleMouth,float boyMouth,float girlMouth,float narratorMouth) {
         float t = frame / (float) FPS;
         float phase = (frame % 20) / 20f;
         boolean anime = style.contains("Anime");
@@ -268,31 +303,31 @@ final class LocalVideoRenderer {
         if (!bicycleStory) {
             // Generic animated characters for other prompts.
             float x = 105 + (float)Math.sin(t*1.3)*28;
-            drawPerson(c,p,x,220,0xff356b9a,0xffffd0a0,phase,mouth);
-            drawPerson(c,p,245 + (float)Math.sin(t*1.3+1)*25,220,0xffbd5b78,0xffffd0a0,1-phase,mouth);
+            drawPerson(c,p,x,220,0xff356b9a,0xffffd0a0,phase,narratorMouth);
+            drawPerson(c,p,245 + (float)Math.sin(t*1.3+1)*25,220,0xffbd5b78,0xffffd0a0,1-phase,narratorMouth);
         } else {
             if(scene==0) {
                 float x1 = 90 + (frame*2.0f)%(420);
                 float x2 = 15 + (frame*1.75f)%(420);
                 drawBicycle(c,p,x1,245,0xffe2b84f,phase);
-                drawPerson(c,p,x1,202,0xff2766a3,0xffffd0a0,phase,mouth);
+                drawPerson(c,p,x1,202,0xff2766a3,0xffffd0a0,phase,boyMouth);
                 drawBicycle(c,p,x2,255,0xffdf7d58,1-phase);
-                drawPerson(c,p,x2,212,0xffd85d87,0xffffd0a0,1-phase,mouth);
+                drawPerson(c,p,x2,212,0xffd85d87,0xffffd0a0,1-phase,girlMouth);
             } else if(scene==1) {
                 float vx = -110 + Math.min(1f, frame/(float)Math.max(1,total))*720;
                 drawBicycle(c,p,180,245,0xffe2b84f,phase);
-                drawPerson(c,p,180,202,0xff2766a3,0xffffd0a0,phase,mouth);
+                drawPerson(c,p,180,202,0xff2766a3,0xffffd0a0,phase,boyMouth);
                 drawBicycle(c,p,95,255,0xffdf7d58,1-phase);
-                drawPerson(c,p,95,212,0xffd85d87,0xffffd0a0,1-phase,mouth);
+                drawPerson(c,p,95,212,0xffd85d87,0xffffd0a0,1-phase,girlMouth);
                 drawVespa(c,p,vx,246,phase);
-                drawPerson(c,p,vx+5,188,0xff4b4b55,0xffffd0a0,phase,mouth);
+                drawPerson(c,p,vx+5,188,0xff4b4b55,0xffffd0a0,phase,maleMouth);
             } else {
                 drawBicycle(c,p,130,260,0xffe2b84f,phase);
-                drawPerson(c,p,130,217,0xff2766a3,0xffffd0a0,phase,mouth);
+                drawPerson(c,p,130,217,0xff2766a3,0xffffd0a0,phase,boyMouth);
                 drawBicycle(c,p,225,260,0xffdf7d58,1-phase);
-                drawPerson(c,p,225,217,0xffd85d87,0xffffd0a0,1-phase,mouth);
+                drawPerson(c,p,225,217,0xffd85d87,0xffffd0a0,1-phase,girlMouth);
                 drawVespa(c,p,355,250,phase);
-                drawPerson(c,p,360,191,0xff4b4b55,0xffffd0a0,phase,mouth);
+                drawPerson(c,p,360,191,0xff4b4b55,0xffffd0a0,phase,maleMouth);
             }
         }
         // Gentle animated title strip and scene caption.
@@ -312,20 +347,13 @@ final class LocalVideoRenderer {
     }
 
     // Estimate speech activity from synthesized PCM audio and animate mouth opening.
-    private static float mouthLevel(PcmAudio pcm, int frame) {
-        int start = (int)((long)frame * pcm.sampleRate / FPS) * pcm.channels;
-        int count = Math.max(1, pcm.sampleRate / FPS) * pcm.channels;
-        int end = Math.min(pcm.pcm.length / 2, start + count);
-        if (start >= end) return 0f;
-        long sum = 0; int n = 0;
-        for (int i = start; i < end; i++) {
-            int lo = pcm.pcm[i * 2] & 255;
-            int hi = pcm.pcm[i * 2 + 1];
-            short value = (short)(lo | (hi << 8));
-            sum += (long)value * value; n++;
-        }
-        double rms = Math.sqrt(sum / (double)Math.max(1,n));
-        return Math.max(0f, Math.min(1f, (float)((rms - 180.0) / 1500.0)));
+    private static float mouthLevel(PcmAudio pcm,int frame,int kind){
+        int fs=(int)((long)frame*pcm.sampleRate/FPS),fe=fs+Math.max(1,pcm.sampleRate/FPS);SpeechSpan active=null;
+        for(SpeechSpan sp:pcm.spans)if(sp.kind==kind&&fs<sp.endSample&&fe>sp.startSample){active=sp;break;}
+        if(active==null)return 0f;int st=Math.max(fs,active.startSample)*pcm.channels,en=Math.min(fe,active.endSample)*pcm.channels;
+        en=Math.min(pcm.pcm.length/2,en);if(st>=en)return 0f;long sum=0;int n=0;
+        for(int q=st;q<en;q++){int lo=pcm.pcm[q*2]&255,hi=pcm.pcm[q*2+1];short v=(short)(lo|(hi<<8));sum+=(long)v*v;n++;}
+        double rms=Math.sqrt(sum/(double)Math.max(1,n));return Math.max(0f,Math.min(1f,(float)((rms-180.0)/1500.0)));
     }
 
     private static void drawPerson(Canvas c, Paint p, float x, float y, int shirt, int skin, float phase, float mouth) {
