@@ -5,7 +5,8 @@ This is the first lightweight 3D dialogue preview scaffold, separate from the wo
 - Engine target: Godot 4.8 stable.
 - Rendering target: Compatibility renderer to prioritize broad mobile compatibility.
 - Current characters are procedural primitive placeholders, not final character models.
-- A timed five-line dialogue sequence now changes the active speaker, displays subtitles, and animates only that speaker's mouth.
+- A timed five-line dialogue sequence changes the active speaker, displays subtitles, and animates only that speaker's mouth.
+- The yard scene now includes two low-poly bicycles and a stylized vintage brown Vespa as procedural placeholder props.
 - Mouth movement is a visual timing placeholder; it is not synchronized to recorded or synthesized speech.
 - No distinct character voice audio is connected to this 3D prototype yet.
 - The next asset milestone is original, rigged GLB characters for Zhafran, Lintang, and Ayah, followed by per-character voice playback and audio-driven lip sync.
