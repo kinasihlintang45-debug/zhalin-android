@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: zhalin-video-engine
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: ZHALIN_API_TOKEN
+        sync: false
+      - key: PORT
+        value: "7860"
