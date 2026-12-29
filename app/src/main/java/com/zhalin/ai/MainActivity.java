@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
         root.addView(label("2. Tokoh dan karakter"));
         characters=field("Nama tokoh, penampilan, pakaian, dan sifat",2); root.addView(characters);
         root.addView(label("3. Dialog yang harus diucapkan"));
-        dialogue=field("Tuliskan dialog persisnya, atau kosongkan untuk narasi",3); root.addView(dialogue);
+        dialogue=field("Satu tokoh per baris, contoh:\\nAyah: Ayo pulang!\\nZhafran: Sebentar, Yah!\\nLintang: Aku lapar!",5); root.addView(dialogue);
         root.addView(label("4. Durasi video"));
         duration=choices(new String[]{"15 detik","30 detik","60 detik","90 detik"}); root.addView(duration);
         root.addView(label("5. Gaya visual"));
@@ -116,7 +116,7 @@ public class MainActivity extends Activity {
         status=new TextView(this); status.setTextColor(Color.rgb(120,220,180));
         status.setTextSize(13); status.setPadding(4,14,4,14); root.addView(status);
         TextView notice=new TextView(this);
-        notice.setText("Mesin animasi 2D lokal: karakter, latar, dan gerakan adegan dibuat di HP. Mulut karakter bergerak mengikuti naik-turun suara dialog agar tampak sedang berbicara; ini pendekatan sederhana, bukan lip-sync AI per kata. Suara menggunakan Text-to-Speech Android. Belum menghasilkan manusia realistis. ZHALIN tidak meminta izin membaca pesan, panggilan, kontak, galeri, atau notifikasi.");
+        notice.setText("Mesin animasi 2D lokal: karakter, latar, dan gerakan adegan dibuat di HP. Mulut karakter bergerak mengikuti naik-turun suara dialog agar tampak sedang berbicara; ini pendekatan sederhana, bukan lip-sync AI per kata. Gunakan format Nama Tokoh: dialog, satu tokoh per baris. Suara dibedakan untuk Ayah/pria dewasa, Ibu/wanita dewasa, Zhafran/anak laki-laki, dan Lintang/anak perempuan; gerak mulut mengikuti giliran bicara. Hasil suara bergantung pada suara Bahasa Indonesia yang tersedia di HP. Belum menghasilkan manusia realistis. ZHALIN tidak meminta izin membaca pesan, panggilan, kontak, galeri, atau notifikasi.");
         notice.setTextColor(Color.LTGRAY); notice.setTextSize(12); root.addView(notice);
         setContentView(scroll);
     }
