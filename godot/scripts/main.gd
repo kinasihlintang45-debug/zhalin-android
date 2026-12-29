@@ -28,6 +28,9 @@ func _ready() -> void:
 	_create_character("Zhafran", Vector3(-2.35, 0.0, 0.0), Color("#3d83c6"), Color("#263b59"), false)
 	_create_character("Lintang", Vector3(0.0, 0.0, 0.0), Color("#e58aa9"), Color("#624b85"), true)
 	_create_character("Ayah", Vector3(2.35, 0.0, 0.0), Color("#527b70"), Color("#353b45"), false)
+	_create_bicycle(Vector3(-2.55, 0.0, -0.85), Color("#e6a83d"))
+	_create_bicycle(Vector3(-0.85, 0.0, -0.95), Color("#5b9bd5"))
+	_create_vespa(Vector3(2.75, 0.0, -0.9))
 	_create_dialogue_ui()
 	_show_dialogue()
 
@@ -111,6 +114,49 @@ func _create_camera() -> void:
 	camera.current = true
 	camera.fov = 42.0
 	add_child(camera)
+
+
+func _create_bicycle(origin: Vector3, frame_color: Color) -> void:
+	var bike := Node3D.new()
+	bike.position = origin
+	add_child(bike)
+	var rubber := _material(Color("#252a30"))
+	var metal := _material(frame_color)
+	for x in [-0.48, 0.48]:
+		var wheel := TorusMesh.new()
+		wheel.inner_radius = 0.19
+		wheel.outer_radius = 0.235
+		_add_mesh(bike, wheel, rubber, Vector3(x, 0.29, 0.0))
+		_add_sphere(bike, 0.055, _material(Color("#b9c4cc")), Vector3(x, 0.29, 0.0))
+	# Simple low-poly frame, seat, handlebar and pedals.
+	_add_mesh(bike, _box_mesh(Vector3(0.62, 0.045, 0.055)), metal, Vector3(0.0, 0.48, 0.0))
+	_add_mesh(bike, _box_mesh(Vector3(0.36, 0.04, 0.05)), metal, Vector3(-0.17, 0.64, 0.0), Vector3(1.0, 1.0, 1.0))
+	_add_mesh(bike, _box_mesh(Vector3(0.25, 0.055, 0.12)), _material(Color("#30343b")), Vector3(-0.12, 0.77, 0.0))
+	_add_mesh(bike, _box_mesh(Vector3(0.28, 0.045, 0.06)), metal, Vector3(0.49, 0.78, 0.0))
+
+func _create_vespa(origin: Vector3) -> void:
+	var scooter := Node3D.new()
+	scooter.position = origin
+	add_child(scooter)
+	var brown := _material(Color("#80513a"))
+	var dark := _material(Color("#25282d"))
+	var chrome := _material(Color("#b9c4c9"))
+	for x in [-0.58, 0.58]:
+		var wheel := TorusMesh.new()
+		wheel.inner_radius = 0.19
+		wheel.outer_radius = 0.245
+		_add_mesh(scooter, wheel, dark, Vector3(x, 0.27, 0.0))
+		_add_sphere(scooter, 0.07, chrome, Vector3(x, 0.27, 0.0))
+	_add_sphere(scooter, 0.43, brown, Vector3(0.0, 0.62, 0.0), Vector3(1.65, 0.82, 0.72))
+	_add_sphere(scooter, 0.31, brown, Vector3(0.48, 0.86, 0.0), Vector3(0.65, 1.55, 0.85))
+	_add_sphere(scooter, 0.18, chrome, Vector3(0.49, 1.23, 0.0), Vector3(1.0, 0.45, 0.35))
+	_add_mesh(scooter, _box_mesh(Vector3(0.62, 0.07, 0.48)), dark, Vector3(-0.12, 1.0, 0.0))
+	_add_sphere(scooter, 0.13, _material(Color("#f2df9b")), Vector3(0.58, 1.28, 0.0))
+
+func _box_mesh(size: Vector3) -> BoxMesh:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	return mesh
 
 func _create_character(label: String, origin: Vector3, shirt_color: Color, pants_color: Color, is_girl: bool) -> void:
 	var root := Node3D.new()
