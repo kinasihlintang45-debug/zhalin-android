@@ -1,7 +1,8 @@
 """ZHALIN Video Engine: authenticated storyboard-to-MP4 renderer.
 This is not a text-to-video diffusion model. It renders designed scene cards and TTS.
 """
-import os, uuid, hmac
+import os, uuid, hmac, shutil
+from starlette.background import BackgroundTask
 from pathlib import Path
 from typing import Optional
 import edge_tts
@@ -104,7 +105,7 @@ async def render_video(
         video = video.with_audio(audio)
         output = job / "zhalin-video.mp4"
         video.write_videofile(str(output), fps=FPS, codec="libx264", audio_codec="aac", logger=None)
-        return FileResponse(output, media_type="video/mp4", filename="zhalin-video.mp4")
+        return FileResponse(output, media_type="video/mp4", filename="zhalin-video.mp4", background=BackgroundTask(shutil.rmtree, job, ignore_errors=True))
     except HTTPException:
         raise
     except Exception as exc:
