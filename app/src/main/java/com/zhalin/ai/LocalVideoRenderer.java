@@ -132,16 +132,32 @@ final class LocalVideoRenderer {
         }finally{tts.stop();tts.shutdown();}
     }
     private static void setSpeakerVoice(TextToSpeech tts,int kind,int voiceStyle){
-        String gender=(kind==ADULT_MALE||kind==BOY)?"male":"female";
-        try{for(android.speech.tts.Voice v:tts.getVoices()){
-            String n=v.getName().toLowerCase(Locale.ROOT);if(!"id".equals(v.getLocale().getLanguage()))continue;
-            boolean ok=gender.equals("female")?(n.contains("female")||n.contains("woman")||n.contains("feminine")):((n.contains("male")&&!n.contains("female"))||n.contains("masculine")||n.contains("man-"));
-            if(ok){tts.setVoice(v);break;}
-        }}catch(Exception ignored){}
+        // Prefer the highest-quality installed Indonesian voice for the speaker's
+        // apparent gender. Keep the engine's default voice as a safe fallback.
+        boolean wantFemale=(kind==ADULT_FEMALE||kind==GIRL);
+        android.speech.tts.Voice best=null;
+        int bestScore=Integer.MIN_VALUE;
+        try{
+            if(tts.getVoices()!=null)for(android.speech.tts.Voice v:tts.getVoices()){
+                if(!"id".equals(v.getLocale().getLanguage()))continue;
+                String n=v.getName().toLowerCase(Locale.ROOT);
+                boolean female=n.contains("female")||n.contains("woman")||n.contains("feminine");
+                boolean male=(n.contains("male")&&!n.contains("female"))||n.contains("masculine")||n.contains("man-");
+                if((wantFemale&&!female)||(!wantFemale&&!male))continue;
+                // Quality is more important than latency for natural dialogue.
+                int score=v.getQuality()*100-v.getLatency();
+                if(score>bestScore){best=v;bestScore=score;}
+            }
+            if(best!=null)tts.setVoice(best);
+        }catch(Exception ignored){}
+        // Small pitch differences avoid cartoon-like chipmunk voices. A real
+        // child timbre requires a dedicated child voice in the TTS engine.
         float pitch,rate;
-        if(kind==ADULT_MALE){pitch=.96f;rate=.96f;}else if(kind==ADULT_FEMALE){pitch=1.04f;rate=.98f;}
-        else if(kind==BOY){pitch=1.12f;rate=1.03f;}else if(kind==GIRL){pitch=1.16f;rate=1.02f;}
-        else{pitch=voiceStyle==2?.92f:voiceStyle==3?.82f:1f;rate=voiceStyle==1?1.12f:1f;}
+        if(kind==ADULT_MALE){pitch=.99f;rate=.96f;}
+        else if(kind==ADULT_FEMALE){pitch=1.02f;rate=.97f;}
+        else if(kind==BOY){pitch=1.06f;rate=.98f;}
+        else if(kind==GIRL){pitch=1.08f;rate=.98f;}
+        else{pitch=voiceStyle==2?.97f:voiceStyle==3?.94f:1f;rate=voiceStyle==1?1.02f:.97f;}
         tts.setPitch(pitch);tts.setSpeechRate(rate);
     }
     private static void writeWav(File f,PcmAudio p)throws IOException{
