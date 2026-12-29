@@ -44,3 +44,10 @@ Pilihan produk: stylized 3D family animation (karakter orisinal, ekspresif, warn
 - Dialog berpindah antar tokoh; mulut dan ekspresi berubah pada giliran yang benar.
 - Tidak ada izin sensitif baru, kunci API, layanan berbayar, atau pembayaran tersembunyi.
 - Hasil build dan pengujian dilaporkan apa adanya; build sukses tidak dianggap bukti bahwa perangkat telah lulus uji.
+
+## Catatan kompatibilitas teknis (dokumentasi Godot)
+- Godot menyediakan Android library berbentuk AAR yang dapat ditanamkan ke aplikasi Android yang sudah ada; karena itu jalur integrasi bertahap layak diuji tanpa menulis ulang aplikasi Java.
+- Dokumentasi embedding menyebut batas satu instance Godot per proses dan memperingatkan bahwa perubahan orientasi/ukuran otomatis dapat menyebabkan crash; Activity dan lifecycle harus dirancang serta diuji khusus.
+- Format pertukaran aset utama dipilih glTF 2.0/GLB. Godot merekomendasikan glTF dan mendukung GLB biner.
+- Referensi teknis: Godot Android library dan embedding Android projects; Godot available 3D formats.
+- Sebelum integrasi, pin versi Godot yang stabil dan cocok dengan AAR, lalu lakukan build minimal terpisah. Jangan menambahkan dependency ke aplikasi produksi sebelum prototipe lulus.
