@@ -7,6 +7,10 @@ import android.graphics.Color;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.pm.PackageManager;
+import android.Manifest;
+import android.media.MediaRecorder;
+import android.media.MediaPlayer;
 import android.app.KeyguardManager;
 import android.content.Intent;
 import android.provider.Settings;
@@ -36,6 +40,11 @@ public class MainActivity extends Activity {
     private TextView result, status;
     private Button renderButton;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private MediaRecorder voiceRecorder;
+    private String activeVoiceProfile = "";
+    private android.app.AlertDialog recordingDialog;
+    private static final int AUDIO_PERMISSION_REQUEST = 7301;
+    private static final String[] VOICE_PROFILES = {"Ayah", "Zhafran", "Lintang"};
 
     private EditText field(String hint, int lines) {
         EditText e = new EditText(this);
@@ -123,7 +132,16 @@ public class MainActivity extends Activity {
         root.addView(label("6. Gaya suara"));
         voice=choices(new String[]{"Suara natural","Ceria dan ekspresif","Lembut","Dramatis","Narator dokumenter"}); root.addView(voice);
 
-        root.addView(label("7. Mesin video lokal"));
+        root.addView(label("7. Rekaman suara asli karakter"));
+        TextView voiceInfo = new TextView(this);
+        voiceInfo.setText("Rekam suara manusia untuk profil Ayah, Zhafran, dan Lintang. File disimpan privat di HP dan dapat diputar ulang.");
+        voiceInfo.setTextColor(Color.LTGRAY); voiceInfo.setTextSize(13); root.addView(voiceInfo);
+        Button recordVoice = new Button(this); recordVoice.setText("REKAM SUARA KARAKTER"); root.addView(recordVoice);
+        recordVoice.setOnClickListener(v -> chooseVoiceProfile(true));
+        Button listenVoice = new Button(this); listenVoice.setText("DENGARKAN / KELOLA REKAMAN"); root.addView(listenVoice);
+        listenVoice.setOnClickListener(v -> chooseVoiceProfile(false));
+
+        root.addView(label("8. Mesin video lokal"));
         TextView localInfo = new TextView(this);
         localInfo.setText("Video dibuat langsung di HP. Tidak perlu alamat server, token, atau akun hosting.");
         localInfo.setTextColor(Color.LTGRAY); localInfo.setTextSize(13); root.addView(localInfo);
@@ -148,6 +166,125 @@ public class MainActivity extends Activity {
         setContentView(scroll);
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+
+    private File voiceFile(String profile) {
+        File dir = new File(getFilesDir(), "character_voices");
+        if (!dir.exists()) dir.mkdirs();
+        String key = profile.equals("Ayah") ? "ayah" : profile.equals("Zhafran") ? "zhafran" : "lintang";
+        return new File(dir, key + ".m4a");
+    }
+
+    private void chooseVoiceProfile(boolean record) {
+        new android.app.AlertDialog.Builder(this).setTitle(record ? "Pilih tokoh untuk direkam" : "Pilih rekaman tokoh")
+            .setItems(VOICE_PROFILES, (d, which) -> {
+                String profile = VOICE_PROFILES[which];
+                if (record) {
+                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                        activeVoiceProfile = profile;
+                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, AUDIO_PERMISSION_REQUEST);
+                    } else startVoiceRecording(profile);
+                } else manageVoiceRecording(profile);
+            }).setNegativeButton("Batal", null).show();
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == AUDIO_PERMISSION_REQUEST) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) startVoiceRecording(activeVoiceProfile);
+            else toast("Izin mikrofon tidak diberikan. Rekaman tidak dibuat.");
+        }
+    }
+
+    private void startVoiceRecording(String profile) {
+        File output = voiceFile(profile);
+        if (output.exists()) output.delete();
+        try {
+            voiceRecorder = new MediaRecorder();
+            voiceRecorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+            voiceRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+            voiceRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+            voiceRecorder.setAudioEncodingBitRate(128000);
+            voiceRecorder.setAudioSamplingRate(44100);
+            voiceRecorder.setMaxDuration(60000);
+            voiceRecorder.setOutputFile(output.getAbsolutePath());
+            voiceRecorder.setOnInfoListener((mr, what, extra) -> {
+                if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) stopVoiceRecording(true);
+            });
+            voiceRecorder.prepare();
+            voiceRecorder.start();
+            LinearLayout panel = new LinearLayout(this);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            TextView instruction = new TextView(this);
+            instruction.setText("Sedang merekam suara " + profile + ". Ucapkan beberapa kalimat dengan jelas dan alami. Maksimal 60 detik. Tekan SIMPAN setelah selesai.");
+            instruction.setPadding(24, 18, 24, 18);
+            panel.addView(instruction);
+            recordingDialog = new android.app.AlertDialog.Builder(this).setTitle("Rekam suara " + profile)
+                .setView(panel).setPositiveButton("SIMPAN REKAMAN", (d, w) -> stopVoiceRecording(true))
+                .setNegativeButton("BATAL", (d, w) -> stopVoiceRecording(false))
+                .setOnCancelListener(d -> stopVoiceRecording(false)).create();
+            recordingDialog.show();
+        } catch (Exception ex) {
+            releaseVoiceRecorder();
+            if (output.exists()) output.delete();
+            toast("Tidak dapat memulai rekaman: " + ex.getMessage());
+        }
+    }
+
+    private void stopVoiceRecording(boolean save) {
+        boolean valid = false;
+        try {
+            if (voiceRecorder != null) {
+                voiceRecorder.stop();
+                valid = true;
+            }
+        } catch (Exception ignored) {
+            valid = false;
+        } finally {
+            releaseVoiceRecorder();
+        }
+        File file = voiceFile(activeVoiceProfile);
+        if (save && valid && file.exists() && file.length() > 2048) {
+            toast("Rekaman suara " + activeVoiceProfile + " tersimpan privat di HP.");
+        } else {
+            if (file.exists()) file.delete();
+            toast(save ? "Rekaman terlalu singkat atau gagal disimpan." : "Rekaman dibatalkan.");
+        }
+        activeVoiceProfile = "";
+        recordingDialog = null;
+    }
+
+    private void releaseVoiceRecorder() {
+        if (voiceRecorder != null) {
+            try { voiceRecorder.reset(); } catch (Exception ignored) {}
+            try { voiceRecorder.release(); } catch (Exception ignored) {}
+            voiceRecorder = null;
+        }
+    }
+
+    private void manageVoiceRecording(String profile) {
+        File file = voiceFile(profile);
+        if (!file.exists() || file.length() == 0) {
+            toast("Belum ada rekaman untuk " + profile + ".");
+            return;
+        }
+        String[] actions = {"Putar rekaman", "Hapus rekaman"};
+        new android.app.AlertDialog.Builder(this).setTitle(profile + " • rekaman tersimpan")
+            .setItems(actions, (d, which) -> {
+                if (which == 0) {
+                    try {
+                        MediaPlayer player = new MediaPlayer();
+                        player.setDataSource(file.getAbsolutePath());
+                        player.setOnCompletionListener(mp -> mp.release());
+                        player.setOnErrorListener((mp, what, extra) -> { mp.release(); toast("Rekaman tidak dapat diputar."); return true; });
+                        player.prepare();
+                        player.start();
+                    } catch (Exception ex) { toast("Gagal memutar rekaman."); }
+                } else {
+                    if (file.delete()) toast("Rekaman " + profile + " dihapus dari HP.");
+                    else toast("Rekaman tidak dapat dihapus.");
+                }
+            }).show();
+    }
     private void showProjectMenu(android.view.View anchor) {
         PopupMenu menu=new PopupMenu(this,anchor);
         menu.getMenu().add("Proyek baru");
@@ -350,5 +487,8 @@ public class MainActivity extends Activity {
         }finally{input.close();}
         return Uri.fromFile(file);
     }
-    @Override protected void onDestroy(){super.onDestroy();worker.shutdownNow();}
+    @Override protected void onDestroy(){
+        if (voiceRecorder != null) stopVoiceRecording(false);
+        super.onDestroy(); worker.shutdownNow();
+    }
 }
