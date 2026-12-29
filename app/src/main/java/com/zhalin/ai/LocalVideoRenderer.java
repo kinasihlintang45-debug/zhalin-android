@@ -303,8 +303,8 @@ final class LocalVideoRenderer {
         if (!bicycleStory) {
             // Generic animated characters for other prompts.
             float x = 105 + (float)Math.sin(t*1.3)*28;
-            drawPerson(c,p,x,220,0xff356b9a,0xffffd0a0,phase,narratorMouth);
-            drawPerson(c,p,245 + (float)Math.sin(t*1.3+1)*25,220,0xffbd5b78,0xffffd0a0,1-phase,narratorMouth);
+            drawPerson(c,p,x,220,0xff356b9a,0xffffd0a0,phase,maleMouth);
+            drawPerson(c,p,245 + (float)Math.sin(t*1.3+1)*25,220,0xffbd5b78,0xffffd0a0,1-phase,femaleMouth);
         } else {
             if(scene==0) {
                 float x1 = 90 + (frame*2.0f)%(420);
