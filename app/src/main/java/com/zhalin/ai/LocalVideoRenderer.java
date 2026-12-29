@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit;
 
 final class LocalVideoRenderer {
     private static final int WIDTH = 640;
-    private static final int HEIGHT = 360;
+    private static final int HEIGHT = 352;
     private static final int FPS = 10;
     private static final String MIME_VIDEO = "video/avc";
     private static final String MIME_AUDIO = "audio/mp4a-latm";
@@ -45,7 +45,7 @@ final class LocalVideoRenderer {
             data.put(copy);
             data.flip();
             info = new MediaCodec.BufferInfo();
-            info.set(0, sourceInfo.size, sourceInfo.presentationTimeUs, sourceInfo.flags);
+            info.set(0, sourceInfo.size, sourceInfo.presentationTimeUs, sourceInfo.flags & MediaCodec.BUFFER_FLAG_KEY_FRAME);
         }
     }
 
@@ -259,7 +259,7 @@ final class LocalVideoRenderer {
         p.setColor(0xffe2b36d);
         c.drawRoundRect(40, 330, 40 + 560 * progress, 336, 4, 4, p);
         p.setColor(0xffa9b9cc); p.setTextSize(12);
-        c.drawText("Dibuat langsung di perangkat • " + style, 42, 354, p);
+        c.drawText("Dibuat langsung di perangkat • " + style, 42, 348, p);
     }
 
     private static void drawWrapped(Canvas c, Paint p, String text, float x, float y,
@@ -314,7 +314,7 @@ final class LocalVideoRenderer {
         while (true) {
             int index = codec.dequeueOutputBuffer(info, end ? 10000 : 0);
             if (index == MediaCodec.INFO_TRY_AGAIN_LATER) {
-                if (!end || ++idle > 5) return;
+                if (!end || ++idle > 100) return;
             } else if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                 result.format = codec.getOutputFormat();
             } else if (index >= 0) {
