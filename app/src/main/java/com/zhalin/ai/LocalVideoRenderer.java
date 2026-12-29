@@ -236,30 +236,117 @@ final class LocalVideoRenderer {
 
     private static void drawScene(Canvas c, Paint p, String story, String characters,
                                   String style, int scene, int frame, int total) {
-        int bg = style.contains("Anime") ? 0xff172a46 : style.contains("Kartun") ? 0xff263b42 :
-                 style.contains("3D") ? 0xff202b49 : 0xff111923;
-        c.drawColor(bg);
-        p.setColor(scene == 1 ? 0xffd39a5b : 0xff69d6b0);
-        c.drawRoundRect(34, 34, 606, 44, 8, 8, p);
-        p.setColor(0xffe8edf5); p.setTypeface(Typeface.create("sans-serif", Typeface.BOLD)); p.setTextSize(22);
-        c.drawText("ZHALIN AI  •  ADEGAN " + (scene + 1), 42, 88, p);
-        p.setColor(0xffa9b9cc); p.setTextSize(14); p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        c.drawText(scene == 0 ? "PEMBUKAAN" : scene == 1 ? "AKSI UTAMA" : "PENUTUP", 44, 120, p);
-        p.setColor(0xff24364a); c.drawRoundRect(34, 145, 606, 305, 18, 18, p);
-        p.setColor(0xfff5f7fb); p.setTextSize(21); p.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        String heading = scene == 0 ? "Awal cerita" : scene == 1 ? "Perjalanan cerita" : "Akhir cerita";
-        c.drawText(heading, 56, 184, p);
-        p.setTextSize(17); p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        String body = scene == 0 ? story : scene == 1 ? "Tokoh: " + (characters.isEmpty() ? "Sesuai cerita" : characters) :
-                      "Cerita berakhir dengan wajar. " + story;
-        drawWrapped(c, p, body, 56, 220, 510, 25, 3);
-        p.setColor(0xff69d6b0);
-        float progress = Math.max(0.02f, (frame + 1f) / total);
-        c.drawRoundRect(40, 330, 600, 336, 4, 4, p);
-        p.setColor(0xffe2b36d);
-        c.drawRoundRect(40, 330, 40 + 560 * progress, 336, 4, 4, p);
-        p.setColor(0xffa9b9cc); p.setTextSize(12);
-        c.drawText("Dibuat langsung di perangkat • " + style, 42, 348, p);
+        float t = frame / (float) FPS;
+        float phase = (frame % 20) / 20f;
+        boolean anime = style.contains("Anime");
+        boolean warm = style.contains("Film") || style.contains("Sinematik");
+        int sky = anime ? 0xff8fc9ef : warm ? 0xffe8b77e : 0xff9ed8e8;
+        c.drawColor(sky);
+        // Sun, drifting clouds, distant hills and a small family home.
+        p.setColor(0xffffe6a0); c.drawCircle(535, 62, 27, p);
+        p.setColor(0xfff5fbff);
+        float cloudX = (frame * 1.3f) % 760 - 90;
+        c.drawCircle(cloudX, 72, 17, p); c.drawCircle(cloudX+20, 63, 23, p);
+        c.drawCircle(cloudX+43, 74, 16, p);
+        p.setColor(0xff79b98b);
+        c.drawOval(-80, 180, 300, 285, p); c.drawOval(250, 168, 720, 285, p);
+        // Home and yard.
+        p.setColor(0xfff1d4a6); c.drawRect(420, 142, 590, 260, p);
+        p.setColor(0xff9c5542);
+        PathLike.roof(c,p,405,145,505,82,605,145);
+        p.setColor(0xff6a4637); c.drawRect(485, 195, 526, 260, p);
+        p.setColor(0xffa9d8e8); c.drawRect(438, 166, 470, 196, p);
+        p.setColor(0xff78a96e); c.drawRect(0, 255, WIDTH, HEIGHT, p);
+        p.setColor(0xffd9c18e); c.drawRect(0, 284, WIDTH, 310, p);
+        p.setColor(0xfff7e7bf); p.setStrokeWidth(2);
+        for(int i=0;i<7;i++) c.drawLine(i*110-20, 296, i*110+35, 296, p);
+
+        String lower = (story + " " + characters).toLowerCase(Locale.ROOT);
+        boolean bicycleStory = lower.contains("sepeda") || lower.contains("vespa") ||
+                               lower.contains("zhafran") || lower.contains("lintang");
+        if (!bicycleStory) {
+            // Generic animated characters for other prompts.
+            float x = 105 + (float)Math.sin(t*1.3)*28;
+            drawPerson(c,p,x,220,0xff356b9a,0xffffd0a0,phase);
+            drawPerson(c,p,245 + (float)Math.sin(t*1.3+1)*25,220,0xffbd5b78,0xffffd0a0,1-phase);
+        } else {
+            if(scene==0) {
+                float x1 = 90 + (frame*2.0f)%(420);
+                float x2 = 15 + (frame*1.75f)%(420);
+                drawBicycle(c,p,x1,245,0xffe2b84f,phase);
+                drawPerson(c,p,x1,202,0xff2766a3,0xffffd0a0,phase);
+                drawBicycle(c,p,x2,255,0xffdf7d58,1-phase);
+                drawPerson(c,p,x2,212,0xffd85d87,0xffffd0a0,1-phase);
+            } else if(scene==1) {
+                float vx = -110 + Math.min(1f, frame/(float)Math.max(1,total))*720;
+                drawBicycle(c,p,180,245,0xffe2b84f,phase);
+                drawPerson(c,p,180,202,0xff2766a3,0xffffd0a0,phase);
+                drawBicycle(c,p,95,255,0xffdf7d58,1-phase);
+                drawPerson(c,p,95,212,0xffd85d87,0xffffd0a0,1-phase);
+                drawVespa(c,p,vx,246,phase);
+                drawPerson(c,p,vx+5,188,0xff4b4b55,0xffffd0a0,phase);
+            } else {
+                drawBicycle(c,p,130,260,0xffe2b84f,phase);
+                drawPerson(c,p,130,217,0xff2766a3,0xffffd0a0,phase);
+                drawBicycle(c,p,225,260,0xffdf7d58,1-phase);
+                drawPerson(c,p,225,217,0xffd85d87,0xffffd0a0,1-phase);
+                drawVespa(c,p,355,250,phase);
+                drawPerson(c,p,360,191,0xff4b4b55,0xffffd0a0,phase);
+            }
+        }
+        // Gentle animated title strip and scene caption.
+        p.setColor(0xaa102033); c.drawRoundRect(18,14,360,53,12,12,p);
+        p.setColor(0xffffffff); p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD)); p.setTextSize(19);
+        c.drawText("ZHALIN AI • ADEGAN " + (scene+1),30,40,p);
+        p.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD)); p.setTextSize(17);
+        p.setColor(0xff203448);
+        String caption = scene==0 ? "Petualangan dimulai" : scene==1 ? "Ayah datang!" : "Saatnya bersama keluarga";
+        c.drawRoundRect(18, HEIGHT-48, 390, HEIGHT-12, 10,10,p);
+        p.setColor(0xffffffff); c.drawText(caption,30,HEIGHT-25,p);
+    }
+
+    private static void drawPerson(Canvas c, Paint p, float x, float y, int shirt, int skin, float phase) {
+        p.setStrokeWidth(7); p.setStrokeCap(Paint.Cap.ROUND);
+        p.setColor(shirt);
+        c.drawLine(x,y-4,x-9,y+18,p); c.drawLine(x,y-4,x+13,y+16,p);
+        c.drawLine(x,y-25,x,y+5,p);
+        c.drawLine(x,y-17,x-14,y-5,p); c.drawLine(x,y-17,x+15,y-7,p);
+        p.setColor(skin); c.drawCircle(x,y-39,12,p);
+        p.setColor(0xff26364a); c.drawArc(x-12,y-51,x+12,y-29,180,180,false,p);
+        p.setColor(0xff26364a); c.drawCircle(x-4,y-40,1.7f,p); c.drawCircle(x+4,y-40,1.7f,p);
+        p.setColor(shirt);
+        float swing=(float)Math.sin(phase*Math.PI*2)*9;
+        c.drawLine(x-8,y+17,x-13+swing,y+32,p);
+        c.drawLine(x+10,y+16,x+13-swing,y+32,p);
+    }
+
+    private static void drawBicycle(Canvas c, Paint p, float x, float y, int frameColor, float phase) {
+        float r=25; p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3);
+        p.setColor(0xff263746);
+        c.drawCircle(x-29,y,r,p); c.drawCircle(x+31,y,r,p);
+        p.setColor(frameColor); p.setStrokeWidth(4);
+        c.drawLine(x-29,y,x-5,y-25,p); c.drawLine(x-5,y-25,x+2,y,p);
+        c.drawLine(x+2,y,x-29,y,p); c.drawLine(x-29,y,x+31,y,p);
+        c.drawLine(x+31,y,x-5,y-25,p); c.drawLine(x-5,y-25,x+13,y-29,p);
+        p.setStyle(Paint.Style.FILL); p.setColor(0xff263746);
+        c.drawCircle(x-29,y,4,p); c.drawCircle(x+31,y,4,p);
+        p.setStrokeWidth(3); p.setColor(0xff263746);
+        c.drawLine(x-5,y-25,x-13,y-31,p); c.drawLine(x-13,y-31,x-1,y-31,p);
+    }
+
+    private static void drawVespa(Canvas c, Paint p, float x, float y, float phase) {
+        p.setColor(0xff3b342d); c.drawCircle(x-31,y+1,14,p); c.drawCircle(x+35,y+1,14,p);
+        p.setColor(0xffb47742); c.drawRoundRect(x-43,y-30,x+43,y-5,13,13,p);
+        p.setColor(0xffd9b17a); c.drawRoundRect(x-9,y-44,x+30,y-25,9,9,p);
+        p.setColor(0xff55483c); c.drawRect(x-10,y-49,x+22,y-43,p);
+        p.setColor(0xffffefbd); c.drawCircle(x+43,y-27,5,p);
+        p.setColor(0xffe8e1d4); c.drawCircle(x-31,y+1,6,p); c.drawCircle(x+35,y+1,6,p);
+    }
+    private static final class PathLike {
+        static void roof(Canvas c, Paint p, float x1,float y1,float x2,float y2,float x3,float y3) {
+            android.graphics.Path path=new android.graphics.Path();
+            path.moveTo(x1,y1); path.lineTo(x2,y2); path.lineTo(x3,y3); path.close(); c.drawPath(path,p);
+        }
     }
 
     private static void drawWrapped(Canvas c, Paint p, String text, float x, float y,
