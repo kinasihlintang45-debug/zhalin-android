@@ -1,12 +1,25 @@
 extends Node3D
 
-# Lightweight placeholder characters for the first 3D pipeline test.
-# Final production characters will be rigged GLB assets with licensed materials.
+# ZHALIN 3D dialogue prototype.
+# Procedural placeholder characters only; final rigged GLB assets and voice audio
+# remain separate milestones. Dialogue timing drives the active character's mouth.
+
+const DIALOGUE := [
+	{"speaker": "Zhafran", "text": "Lintang, ayo balapan sepeda!"},
+	{"speaker": "Lintang", "text": "Tunggu aku, Kak Zhafran!"},
+	{"speaker": "Ayah", "text": "Anak-anak, waktunya makan siang!"},
+	{"speaker": "Zhafran", "text": "Wah, Ayah sudah masak?"},
+	{"speaker": "Lintang", "text": "Aku lapar, Ayah!"}
+]
+const SPEAKER_INDEX := {"Zhafran": 0, "Lintang": 1, "Ayah": 2}
 
 var elapsed := 0.0
+var dialogue_elapsed := 0.0
+var dialogue_index := 0
 var character_roots: Array[Node3D] = []
-var body_nodes: Array[Node3D] = []
 var mouth_nodes: Array[MeshInstance3D] = []
+var subtitle_label: Label
+var speaker_label: Label
 
 func _ready() -> void:
 	_create_world()
@@ -15,14 +28,53 @@ func _ready() -> void:
 	_create_character("Zhafran", Vector3(-2.35, 0.0, 0.0), Color("#3d83c6"), Color("#263b59"), false)
 	_create_character("Lintang", Vector3(0.0, 0.0, 0.0), Color("#e58aa9"), Color("#624b85"), true)
 	_create_character("Ayah", Vector3(2.35, 0.0, 0.0), Color("#527b70"), Color("#353b45"), false)
+	_create_dialogue_ui()
+	_show_dialogue()
 
 func _process(delta: float) -> void:
 	elapsed += delta
-	var active_speaker := int(floor(elapsed / 3.0)) % mouth_nodes.size()
+	dialogue_elapsed += delta
+	if dialogue_elapsed >= 3.0:
+		dialogue_elapsed = 0.0
+		dialogue_index = (dialogue_index + 1) % DIALOGUE.size()
+		_show_dialogue()
+
+	var active_speaker := int(SPEAKER_INDEX[DIALOGUE[dialogue_index]["speaker"]])
 	for i in range(character_roots.size()):
-		character_roots[i].position.y = sin(elapsed * 2.0 + float(i)) * 0.025
-		character_roots[i].rotation.y = sin(elapsed * 0.7 + float(i)) * 0.035
-		mouth_nodes[i].scale.y = 2.6 if i == active_speaker else 0.75
+		var root := character_roots[i]
+		root.position.y = sin(elapsed * 2.0 + float(i)) * 0.025
+		root.rotation.y = sin(elapsed * 0.7 + float(i)) * 0.035
+		var speaking := i == active_speaker
+		mouth_nodes[i].scale.y = 2.8 if speaking and int(elapsed * 7.0) % 2 == 0 else 0.65
+		root.scale = Vector3.ONE * (1.035 if speaking else 1.0)
+
+func _show_dialogue() -> void:
+	var line: Dictionary = DIALOGUE[dialogue_index]
+	speaker_label.text = str(line["speaker"])
+	subtitle_label.text = str(line["text"])
+
+func _create_dialogue_ui() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var panel := PanelContainer.new()
+	panel.anchor_left = 0.08
+	panel.anchor_right = 0.92
+	panel.anchor_top = 0.78
+	panel.anchor_bottom = 0.96
+	layer.add_child(panel)
+	var column := VBoxContainer.new()
+	panel.add_child(column)
+	speaker_label = Label.new()
+	speaker_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	speaker_label.add_theme_font_size_override("font_size", 22)
+	speaker_label.add_theme_color_override("font_color", Color("#245c91"))
+	column.add_child(speaker_label)
+	subtitle_label = Label.new()
+	subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	subtitle_label.add_theme_font_size_override("font_size", 20)
+	subtitle_label.add_theme_color_override("font_color", Color("#172536"))
+	column.add_child(subtitle_label)
 
 func _create_world() -> void:
 	var world := WorldEnvironment.new()
@@ -47,8 +99,7 @@ func _create_ground() -> void:
 	plane.size = Vector2(12.0, 7.0)
 	ground.mesh = plane
 	ground.position.y = -0.06
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("#8fbd82")
+	var mat := _material(Color("#8fbd82"))
 	mat.roughness = 1.0
 	ground.material_override = mat
 	add_child(ground)
@@ -74,7 +125,6 @@ func _create_character(label: String, origin: Vector3, shirt_color: Color, pants
 	var eye := _material(Color("#242329"))
 	var mouth_mat := _material(Color("#713d3a"))
 
-	# Torso and lower body.
 	_add_capsule(root, 0.28, 0.88, shirt, Vector3(0.0, 1.02, 0.0))
 	if is_girl:
 		var skirt := CylinderMesh.new()
@@ -85,7 +135,6 @@ func _create_character(label: String, origin: Vector3, shirt_color: Color, pants
 	else:
 		_add_capsule(root, 0.13, 0.52, pants, Vector3(0.0, 0.55, 0.0))
 
-	# Arms, hands, and legs.
 	for side in [-1.0, 1.0]:
 		var arm := _capsule_mesh(0.095, 0.66)
 		var arm_node := _add_mesh(root, arm, skin, Vector3(side * 0.36, 1.05, 0.0))
@@ -95,7 +144,6 @@ func _create_character(label: String, origin: Vector3, shirt_color: Color, pants
 		var leg_node := _add_mesh(root, leg, pants, Vector3(side * 0.16, 0.22, 0.0))
 		leg_node.rotation.z = side * 0.035
 
-	# Head, stylized hair cap, eyes, nose, and mouth.
 	_add_sphere(root, 0.34, skin, Vector3(0.0, 1.82, 0.0))
 	_add_sphere(root, 0.355, hair, Vector3(0.0, 2.035, -0.015), Vector3(1.0, 0.62, 1.0))
 	for side in [-1.0, 1.0]:
@@ -105,7 +153,6 @@ func _create_character(label: String, origin: Vector3, shirt_color: Color, pants
 	mouth_mesh.size = Vector3(0.15, 0.035, 0.025)
 	var mouth := _add_mesh(root, mouth_mesh, mouth_mat, Vector3(0.0, 1.655, 0.315))
 	mouth_nodes.append(mouth)
-	body_nodes.append(root)
 
 	var name_tag := Label3D.new()
 	name_tag.text = label
