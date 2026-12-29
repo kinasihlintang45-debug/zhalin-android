@@ -116,7 +116,7 @@ public class MainActivity extends Activity {
         status=new TextView(this); status.setTextColor(Color.rgb(120,220,180));
         status.setTextSize(13); status.setPadding(4,14,4,14); root.addView(status);
         TextView notice=new TextView(this);
-        notice.setText("Mesin animasi 2D lokal: karakter ilustrasi, sepeda, Vespa, latar halaman, dan gerakan adegan sederhana dianimasikan langsung di HP. Ini belum video AI realistis atau lip-sync. Suara menggunakan Text-to-Speech Android. ZHALIN tidak meminta izin membaca pesan, panggilan, kontak, galeri, atau notifikasi.");
+        notice.setText("Mesin animasi 2D lokal: karakter, latar, dan gerakan adegan dibuat di HP. Mulut karakter bergerak mengikuti naik-turun suara dialog agar tampak sedang berbicara; ini pendekatan sederhana, bukan lip-sync AI per kata. Suara menggunakan Text-to-Speech Android. Belum menghasilkan manusia realistis. ZHALIN tidak meminta izin membaca pesan, panggilan, kontak, galeri, atau notifikasi.");
         notice.setTextColor(Color.LTGRAY); notice.setTextSize(12); root.addView(notice);
         setContentView(scroll);
     }
