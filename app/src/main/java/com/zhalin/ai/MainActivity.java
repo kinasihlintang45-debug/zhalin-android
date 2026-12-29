@@ -89,8 +89,19 @@ public class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);
         LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(24,28,24,32); root.setBackgroundColor(Color.rgb(12,18,32)); scroll.addView(root);
+        LinearLayout header=new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=new TextView(this); title.setText("ZHALIN AI"); title.setTextColor(Color.WHITE);
-        title.setTextSize(30); title.setGravity(Gravity.CENTER); root.addView(title);
+        title.setTextSize(30); title.setGravity(Gravity.CENTER_VERTICAL);
+        header.addView(title,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1));
+        Button menuButton=new Button(this); menuButton.setText("⋮");
+        menuButton.setTextSize(24); menuButton.setMinWidth(52);
+        menuButton.setContentDescription("Menu proyek ZHALIN AI");
+        menuButton.setOnClickListener(v->showProjectMenu(menuButton));
+        header.addView(menuButton,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,LinearLayout.LayoutParams.WRAP_CONTENT));
+        root.addView(header);
         TextView sub=new TextView(this); sub.setText("VIDEO • CERITA • DIALOG • SUARA");
         sub.setTextColor(Color.rgb(120,220,180)); sub.setTextSize(12); sub.setGravity(Gravity.CENTER);
         sub.setPadding(0,6,0,16); root.addView(sub);
