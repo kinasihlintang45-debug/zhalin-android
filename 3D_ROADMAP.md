@@ -31,6 +31,15 @@ Pilihan produk: stylized 3D family animation (karakter orisinal, ekspresif, warn
 5. **Video**: uji ekspor pendek 720p/24fps; ukur waktu render, RAM, suhu, ukuran berkas, dan kestabilan.
 6. **Rilis bertahap**: APK hanya setelah workflow berhasil; pengguna menguji di A52 sebelum 3D dijadikan fitur utama.
 
+## Anggaran ukuran aplikasi dan aset (preferensi pengguna: sekitar 200 MB)
+- Sasaran awal: ukuran total instalasi aplikasi beserta paket aset opsional sekitar 200 MB, bukan kewajiban membuat APK dasar sebesar itu.
+- APK dasar dijaga sekecil mungkin agar pemasangan dan pembaruan lebih mudah; model karakter, animasi tambahan, lingkungan, dan paket suara dapat dipisah sebagai aset opsional yang diunduh hanya saat diminta.
+- Sediakan pilihan paket ringan dan paket kualitas lebih tinggi; tampilkan ukuran unduhan dan ruang kosong yang dibutuhkan sebelum mengunduh.
+- Prioritaskan tekstur terkompresi, mesh low/medium-poly, animasi yang dapat dipakai ulang, dan audio yang efisien. Hindari menggandakan aset yang sama di setiap proyek.
+- Draft, naskah, dan referensi foto tetap disimpan lokal secara privat. Paket aset tambahan tidak boleh mengunggah foto pengguna ke server.
+- Batas 200 MB adalah anggaran awal yang dapat disesuaikan setelah mengukur kualitas visual, RAM, suhu, waktu render, dan ruang penyimpanan nyata pada Galaxy A52. Tidak boleh mengorbankan stabilitas demi memenuhi angka ukuran.
+- Model AI video generatif besar tidak realistis untuk dimasukkan seluruhnya ke dalam anggaran ini; fokus awal adalah runtime 3D, aset karakter/lingkungan, animasi, serta audio lokal yang legal dan teruji.
+
 ## Batas performa dan kualitas
 - Mulai dari preview 3D real-time yang ringan; kualitas akhir dan ekspor video ditingkatkan bertahap.
 - Gunakan model low/medium-poly, tekstur terkompresi, batas jumlah lampu/shadow, dan scene kecil.
