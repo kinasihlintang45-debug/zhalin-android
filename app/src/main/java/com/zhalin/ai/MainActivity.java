@@ -6,11 +6,16 @@ import android.graphics.Color;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.app.KeyguardManager;
+import android.content.Intent;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.widget.*;
 import android.text.InputType;
 
 public class MainActivity extends Activity {
+    private static final int DEVICE_AUTH_REQUEST = 7101;
+    private boolean mainUiShown = false;
     private EditText prompt, characters, dialogue;
     private Spinner duration, style, voice;
     private TextView result;
@@ -48,6 +53,44 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if (!requestOwnerAuthentication()) return;
+        showMainUi();
+    }
+
+    private boolean requestOwnerAuthentication() {
+        KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+        if (km == null || !km.isDeviceSecure()) {
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Kunci perangkat belum aktif")
+                .setMessage("Untuk membatasi akses ZHALIN, aktifkan PIN, pola, atau kata sandi layar HP terlebih dahulu. Setelah itu buka kembali ZHALIN.")
+                .setCancelable(false)
+                .setPositiveButton("Buka pengaturan keamanan", (d, w) ->
+                    startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS)))
+                .setNegativeButton("Tutup aplikasi", (d, w) -> finish())
+                .show();
+            return false;
+        }
+        Intent auth = km.createConfirmDeviceCredentialIntent(
+            "Verifikasi pemilik", "Masukkan kunci layar HP untuk membuka ZHALIN AI");
+        if (auth == null) return false;
+        startActivityForResult(auth, DEVICE_AUTH_REQUEST);
+        return false;
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == DEVICE_AUTH_REQUEST) {
+            if (resultCode == RESULT_OK) showMainUi();
+            else {
+                Toast.makeText(this, "Akses ZHALIN ditolak.", Toast.LENGTH_SHORT).show();
+                finish();
+            }
+        }
+    }
+
+    private void showMainUi() {
+        if (mainUiShown) return;
+        mainUiShown = true;
         ScrollView scroll = new ScrollView(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
