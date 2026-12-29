@@ -208,7 +208,12 @@ import java.util.concurrent.Executors;
             voiceRecorder.setMaxDuration(60000);
             voiceRecorder.setOutputFile(output.getAbsolutePath());
             voiceRecorder.setOnInfoListener((mr, what, extra) -> {
-                if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) stopVoiceRecording(true);
+                if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) {
+                    runOnUiThread(() -> {
+                        if (recordingDialog != null) recordingDialog.dismiss();
+                        stopVoiceRecording(true);
+                    });
+                }
             });
             voiceRecorder.prepare();
             voiceRecorder.start();
