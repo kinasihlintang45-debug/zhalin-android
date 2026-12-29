@@ -69,7 +69,7 @@ final class LocalVideoRenderer {
         if (spoken.length() > 3500) spoken = spoken.substring(0, 3500);
         synthesize(context, spoken, wav, voiceStyle);
         PcmAudio pcm = readWav(wav);
-        Encoded video = encodeVideo(story, characters, style, seconds);
+        Encoded video = encodeVideo(story, characters, dialogue, style, seconds, pcm);
         Encoded audio = encodeAudio(pcm);
         mux(mp4, video, audio);
         wav.delete();
@@ -184,7 +184,7 @@ final class LocalVideoRenderer {
                (((long)b[p+2] & 255) << 16) | (((long)b[p+3] & 255) << 24);
     }
 
-    private static Encoded encodeVideo(String story, String characters, String style, int seconds) throws Exception {
+    private static Encoded encodeVideo(String story, String characters, String dialogue, String style, int seconds, PcmAudio pcm) throws Exception {
         MediaCodec codec = MediaCodec.createEncoderByType(MIME_VIDEO);
         Encoded result = new Encoded();
         int color = chooseYuv420(codec.getCodecInfo());
@@ -207,7 +207,8 @@ final class LocalVideoRenderer {
                 if (buffer == null) throw new IOException("Buffer video tidak tersedia.");
                 buffer.clear();
                 int scene = Math.min(2, (frame * 3) / totalFrames);
-                drawScene(canvas, paint, story, characters, style, scene, frame, totalFrames);
+                float mouth = mouthLevel(pcm, frame);
+                drawScene(canvas, paint, story, characters, dialogue, style, scene, frame, totalFrames, mouth);
                 writeYuv(bitmap, buffer, color);
                 long pts = frame * 1000000L / FPS;
                 codec.queueInputBuffer(input, 0, buffer.position(), pts, 0);
@@ -234,8 +235,8 @@ final class LocalVideoRenderer {
         throw new IOException("Encoder video HP tidak mendukung format YUV420 yang diperlukan.");
     }
 
-    private static void drawScene(Canvas c, Paint p, String story, String characters,
-                                  String style, int scene, int frame, int total) {
+    private static void drawScene(Canvas c, Paint p, String story, String characters, String dialogue,
+                                  String style, int scene, int frame, int total, float mouth) {
         float t = frame / (float) FPS;
         float phase = (frame % 20) / 20f;
         boolean anime = style.contains("Anime");
@@ -267,31 +268,31 @@ final class LocalVideoRenderer {
         if (!bicycleStory) {
             // Generic animated characters for other prompts.
             float x = 105 + (float)Math.sin(t*1.3)*28;
-            drawPerson(c,p,x,220,0xff356b9a,0xffffd0a0,phase);
-            drawPerson(c,p,245 + (float)Math.sin(t*1.3+1)*25,220,0xffbd5b78,0xffffd0a0,1-phase);
+            drawPerson(c,p,x,220,0xff356b9a,0xffffd0a0,phase,mouth);
+            drawPerson(c,p,245 + (float)Math.sin(t*1.3+1)*25,220,0xffbd5b78,0xffffd0a0,1-phase,mouth);
         } else {
             if(scene==0) {
                 float x1 = 90 + (frame*2.0f)%(420);
                 float x2 = 15 + (frame*1.75f)%(420);
                 drawBicycle(c,p,x1,245,0xffe2b84f,phase);
-                drawPerson(c,p,x1,202,0xff2766a3,0xffffd0a0,phase);
+                drawPerson(c,p,x1,202,0xff2766a3,0xffffd0a0,phase,mouth);
                 drawBicycle(c,p,x2,255,0xffdf7d58,1-phase);
-                drawPerson(c,p,x2,212,0xffd85d87,0xffffd0a0,1-phase);
+                drawPerson(c,p,x2,212,0xffd85d87,0xffffd0a0,1-phase,mouth);
             } else if(scene==1) {
                 float vx = -110 + Math.min(1f, frame/(float)Math.max(1,total))*720;
                 drawBicycle(c,p,180,245,0xffe2b84f,phase);
-                drawPerson(c,p,180,202,0xff2766a3,0xffffd0a0,phase);
+                drawPerson(c,p,180,202,0xff2766a3,0xffffd0a0,phase,mouth);
                 drawBicycle(c,p,95,255,0xffdf7d58,1-phase);
-                drawPerson(c,p,95,212,0xffd85d87,0xffffd0a0,1-phase);
+                drawPerson(c,p,95,212,0xffd85d87,0xffffd0a0,1-phase,mouth);
                 drawVespa(c,p,vx,246,phase);
-                drawPerson(c,p,vx+5,188,0xff4b4b55,0xffffd0a0,phase);
+                drawPerson(c,p,vx+5,188,0xff4b4b55,0xffffd0a0,phase,mouth);
             } else {
                 drawBicycle(c,p,130,260,0xffe2b84f,phase);
-                drawPerson(c,p,130,217,0xff2766a3,0xffffd0a0,phase);
+                drawPerson(c,p,130,217,0xff2766a3,0xffffd0a0,phase,mouth);
                 drawBicycle(c,p,225,260,0xffdf7d58,1-phase);
-                drawPerson(c,p,225,217,0xffd85d87,0xffffd0a0,1-phase);
+                drawPerson(c,p,225,217,0xffd85d87,0xffffd0a0,1-phase,mouth);
                 drawVespa(c,p,355,250,phase);
-                drawPerson(c,p,360,191,0xff4b4b55,0xffffd0a0,phase);
+                drawPerson(c,p,360,191,0xff4b4b55,0xffffd0a0,phase,mouth);
             }
         }
         // Gentle animated title strip and scene caption.
@@ -303,9 +304,31 @@ final class LocalVideoRenderer {
         String caption = scene==0 ? "Petualangan dimulai" : scene==1 ? "Ayah datang!" : "Saatnya bersama keluarga";
         c.drawRoundRect(18, HEIGHT-48, 390, HEIGHT-12, 10,10,p);
         p.setColor(0xffffffff); c.drawText(caption,30,HEIGHT-25,p);
+        String spokenLine = dialogue == null || dialogue.trim().isEmpty() ? story : dialogue;
+        if (spokenLine.length() > 115) spokenLine = spokenLine.substring(0, 112) + "...";
+        p.setTextSize(14); p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
+        p.setColor(0xdd102033); c.drawRoundRect(18, HEIGHT-104, WIDTH-18, HEIGHT-58, 9,9,p);
+        p.setColor(0xffffffff); drawWrapped(c,p,spokenLine,29,HEIGHT-76,WIDTH-58,17,2);
     }
 
-    private static void drawPerson(Canvas c, Paint p, float x, float y, int shirt, int skin, float phase) {
+    // Estimate speech activity from synthesized PCM audio and animate mouth opening.
+    private static float mouthLevel(PcmAudio pcm, int frame) {
+        int start = (int)((long)frame * pcm.sampleRate / FPS) * pcm.channels;
+        int count = Math.max(1, pcm.sampleRate / FPS) * pcm.channels;
+        int end = Math.min(pcm.pcm.length / 2, start + count);
+        if (start >= end) return 0f;
+        long sum = 0; int n = 0;
+        for (int i = start; i < end; i++) {
+            int lo = pcm.pcm[i * 2] & 255;
+            int hi = pcm.pcm[i * 2 + 1];
+            short value = (short)(lo | (hi << 8));
+            sum += (long)value * value; n++;
+        }
+        double rms = Math.sqrt(sum / (double)Math.max(1,n));
+        return Math.max(0f, Math.min(1f, (float)((rms - 180.0) / 1500.0)));
+    }
+
+    private static void drawPerson(Canvas c, Paint p, float x, float y, int shirt, int skin, float phase, float mouth) {
         p.setStrokeWidth(7); p.setStrokeCap(Paint.Cap.ROUND);
         p.setColor(shirt);
         c.drawLine(x,y-4,x-9,y+18,p); c.drawLine(x,y-4,x+13,y+16,p);
@@ -314,6 +337,8 @@ final class LocalVideoRenderer {
         p.setColor(skin); c.drawCircle(x,y-39,12,p);
         p.setColor(0xff26364a); c.drawArc(x-12,y-51,x+12,y-29,180,180,false,p);
         p.setColor(0xff26364a); c.drawCircle(x-4,y-40,1.7f,p); c.drawCircle(x+4,y-40,1.7f,p);
+        if (mouth > 0.12f) { p.setColor(0xff6b2630); c.drawOval(x-3.5f,y-34,x+3.5f,y-32+mouth*7f,p); }
+        else { p.setColor(0xff8b4545); p.setStrokeWidth(1.4f); c.drawLine(x-3,y-32,x+3,y-32,p); }
         p.setColor(shirt);
         float swing=(float)Math.sin(phase*Math.PI*2)*9;
         c.drawLine(x-8,y+17,x-13+swing,y+32,p);
