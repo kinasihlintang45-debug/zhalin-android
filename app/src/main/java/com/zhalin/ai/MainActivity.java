@@ -25,7 +25,7 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
     private static final int DEVICE_AUTH_REQUEST = 7101;
     private boolean mainUiShown = false;
-    private EditText prompt, characters, dialogue, serverUrl, accessToken;
+    private EditText prompt, characters, dialogue;
     private Spinner duration, style, voice;
     private TextView result, status;
     private Button renderButton;
@@ -96,12 +96,10 @@ public class MainActivity extends Activity {
         root.addView(label("6. Gaya suara"));
         voice=choices(new String[]{"Suara natural","Ceria dan ekspresif","Lembut","Dramatis","Narator dokumenter"}); root.addView(voice);
 
-        root.addView(label("7. Alamat server mesin video (HTTPS)"));
-        serverUrl=field("Alamat HTTPS server pribadi",1); root.addView(serverUrl);
-        root.addView(label("Token akses pribadi server"));
-        accessToken=field("Token dari pengelola server",1);
-        accessToken.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        root.addView(accessToken);
+        root.addView(label("7. Mesin video lokal"));
+        TextView localInfo = new TextView(this);
+        localInfo.setText("Video dibuat langsung di HP. Tidak perlu alamat server, token, atau akun hosting.");
+        localInfo.setTextColor(Color.LTGRAY); localInfo.setTextSize(13); root.addView(localInfo);
 
         Button plan=new Button(this); plan.setText("SUSUN NASKAH & ADEGAN"); root.addView(plan);
         plan.setOnClickListener(v->buildPlan());
@@ -118,7 +116,7 @@ public class MainActivity extends Activity {
         status=new TextView(this); status.setTextColor(Color.rgb(120,220,180));
         status.setTextSize(13); status.setPadding(4,14,4,14); root.addView(status);
         TextView notice=new TextView(this);
-        notice.setText("Mesin tahap awal merender kartu adegan dan suara TTS menjadi MP4. Ini belum menghasilkan gambar atau gerakan generatif AI seperti film sungguhan. Server HTTPS pribadi harus disiapkan dan diisi di atas. Jangan bagikan token. ZHALIN tidak meminta izin membaca pesan, panggilan, kontak, galeri, atau notifikasi.");
+        notice.setText("Mesin lokal membuat video MP4 dari kartu adegan sinematik dan narasi suara Text-to-Speech Android. Hasil ini belum berupa video generatif AI dengan manusia atau gerakan realistis. Suara Bahasa Indonesia mengikuti dukungan mesin TTS di HP dan mungkin memerlukan unduhan data suara. ZHALIN tidak meminta izin membaca pesan, panggilan, kontak, galeri, atau notifikasi.");
         notice.setTextColor(Color.LTGRAY); notice.setTextSize(12); root.addView(notice);
         setContentView(scroll);
     }
@@ -148,49 +146,33 @@ public class MainActivity extends Activity {
     }
     private int durationSeconds(){return new int[]{15,30,60,90}[duration.getSelectedItemPosition()];}
     private void renderVideo() {
-        if(prompt.getText().toString().trim().isEmpty()){prompt.setError("Tuliskan ide video terlebih dahulu");return;}
-        final String base=serverUrl.getText().toString().trim().replaceAll("/+$","");
-        final String token=accessToken.getText().toString().trim();
-        if(!base.startsWith("https://") || token.isEmpty()){
-            toast("Isi alamat HTTPS dan token server terlebih dahulu. Server belum diaktifkan otomatis.");return;
-        }
-        if(result.length()==0)buildPlan();
-        renderButton.setEnabled(false);status.setText("Mengirim cerita ke mesin video...");
-        final String scenes=makeScenes();
-        final String spoken=dialogue.getText().toString().trim().isEmpty()?prompt.getText().toString().trim():dialogue.getText().toString().trim();
-        final String selectedVoice=voiceId();final int seconds=durationSeconds();
-        worker.execute(()->{
-            HttpURLConnection conn=null;
-            try{
-                String boundary="----Zhalin"+UUID.randomUUID().toString().replace("-","");
-                conn=(HttpURLConnection)new URL(base+"/render").openConnection();
-                conn.setRequestMethod("POST");conn.setDoOutput(true);conn.setConnectTimeout(20000);
-                conn.setReadTimeout(180000);conn.setRequestProperty("X-Zhalin-Token",token);
-                conn.setRequestProperty("Content-Type","multipart/form-data; boundary="+boundary);
-                try(DataOutputStream out=new DataOutputStream(conn.getOutputStream())){
-                    addField(out,boundary,"story",scenes);addField(out,boundary,"dialogue",spoken);
-                    addField(out,boundary,"voice",selectedVoice);
-                    addField(out,boundary,"duration_seconds",String.valueOf(seconds));
-                    out.writeBytes("--"+boundary+"--\r\n");out.flush();
-                }
-                int code=conn.getResponseCode();
-                if(code!=200){
-                    InputStream es=conn.getErrorStream();
-                    String msg=es==null?"Server menolak permintaan.":readText(es);
-                    throw new IOException("Server ("+code+"): "+msg);
-                }
-                Uri saved=saveVideo(conn.getInputStream());
-                runOnUiThread(()->{
-                    status.setText("Video MP4 tersimpan di Movies/ZHALIN.");
+        final String idea = prompt.getText().toString().trim();
+        if (idea.isEmpty()) { prompt.setError("Tuliskan ide video terlebih dahulu"); return; }
+        if (result.length() == 0) buildPlan();
+        final String people = characters.getText().toString().trim();
+        final String spoken = dialogue.getText().toString().trim();
+        final String selectedStyle = style.getSelectedItem().toString();
+        final int seconds = durationSeconds();
+        final int voiceStyle = voice.getSelectedItemPosition();
+        renderButton.setEnabled(false);
+        status.setText("Menyiapkan suara dan adegan di HP. Proses dapat memerlukan beberapa menit...");
+        worker.execute(() -> {
+            try {
+                File rendered = LocalVideoRenderer.render(this, idea, people, spoken, seconds, selectedStyle, voiceStyle);
+                Uri saved;
+                try (InputStream input = new FileInputStream(rendered)) { saved = saveVideo(input); }
+                runOnUiThread(() -> {
+                    status.setText("Berhasil! Video MP4 tersimpan di Movies/ZHALIN.");
                     renderButton.setEnabled(true);
-                    Intent view=new Intent(Intent.ACTION_VIEW);view.setDataAndType(saved,"video/mp4");
+                    Intent view = new Intent(Intent.ACTION_VIEW);
+                    view.setDataAndType(saved, "video/mp4");
                     view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    try{startActivity(view);}catch(Exception ex){toast("Video tersimpan di Movies/ZHALIN.");}
+                    try { startActivity(view); } catch (Exception ex) { toast("Video tersimpan di Movies/ZHALIN."); }
                 });
-            }catch(Exception ex){
-                final String message=ex.getMessage()==null?"Kesalahan koneksi":ex.getMessage();
-                runOnUiThread(()->{status.setText("Gagal: "+message);renderButton.setEnabled(true);});
-            }finally{if(conn!=null)conn.disconnect();}
+            } catch (Exception ex) {
+                final String message = ex.getMessage() == null ? "Terjadi kesalahan saat membuat video." : ex.getMessage();
+                runOnUiThread(() -> { status.setText("Gagal: " + message); renderButton.setEnabled(true); });
+            }
         });
     }
     private void addField(DataOutputStream out,String boundary,String name,String value)throws IOException{
