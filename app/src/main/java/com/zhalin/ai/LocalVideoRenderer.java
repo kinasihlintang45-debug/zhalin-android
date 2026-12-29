@@ -58,7 +58,7 @@ final class LocalVideoRenderer {
     private LocalVideoRenderer() {}
 
     static File render(Context context, String story, String characters, String dialogue,
-                       int seconds, String style, int voiceStyle) throws Exception {
+                       int seconds, String style, int voiceStyle, String speakerVoices) throws Exception {
         File work = new File(context.getCacheDir(), "zhalin-render");
         if (!work.exists() && !work.mkdirs()) throw new IOException("Folder kerja tidak dapat dibuat.");
         File wav = new File(work, "narration.wav");
@@ -68,7 +68,7 @@ final class LocalVideoRenderer {
 
         String spoken = dialogue == null || dialogue.trim().isEmpty() ? story : dialogue;
         if (spoken.length() > 3500) spoken = spoken.substring(0, 3500);
-        PcmAudio pcm = synthesizeDialogue(context, spoken, work, voiceStyle);
+        PcmAudio pcm = synthesizeDialogue(context, spoken, work, voiceStyle, speakerVoices);
         writeWav(wav, pcm);
         Encoded video = encodeVideo(story, characters, dialogue, style, seconds, pcm);
         Encoded audio = encodeAudio(pcm);
@@ -81,17 +81,17 @@ final class LocalVideoRenderer {
     private static final int ADULT_MALE=0, ADULT_FEMALE=1, BOY=2, GIRL=3, NARRATOR=4;
     private static final class DialogueLine { String speaker,text; int kind; }
     private static final class SpeechSpan { int startSample,endSample,kind; }
-    private static List<DialogueLine> parseDialogue(String text) {
+    private static List<DialogueLine> parseDialogue(String text,String mapping) {
         List<DialogueLine> out=new ArrayList<>();
         for(String row:text.split("\\r?\\n")) {
             String v=row.trim(); if(v.isEmpty()) continue; int c=v.indexOf(':'); if(c<1||c>28)c=v.indexOf('：');
             DialogueLine d=new DialogueLine();
-            if(c>0&&c<29){d.speaker=v.substring(0,c).trim();d.text=v.substring(c+1).trim();d.kind=speakerKind(d.speaker);}
+            if(c>0&&c<29){d.speaker=v.substring(0,c).trim();d.text=v.substring(c+1).trim();d.kind=speakerKind(d.speaker,mapping);}
             else{d.speaker="Narator";d.text=v;d.kind=NARRATOR;}
             if(!d.text.isEmpty())out.add(d);
         } return out;
     }
-    private static int speakerKind(String speaker){
+    private static int speakerKind(String speaker,String mapping){\n        if(mapping!=null)for(String pair:mapping.split("[;\\n]")){int eq=pair.indexOf("=");if(eq>0&&pair.substring(0,eq).trim().equalsIgnoreCase(speaker.trim())){String v=pair.substring(eq+1).toLowerCase(Locale.ROOT);if(v.contains("pria")||v.contains("laki")||v.contains("male"))return ADULT_MALE;if(v.contains("wanita")||v.contains("perempuan")||v.contains("female"))return ADULT_FEMALE;if(v.contains("anak laki"))return BOY;if(v.contains("anak perempuan"))return GIRL;if(v.contains("narator"))return NARRATOR;}}
         String n=speaker.toLowerCase(Locale.ROOT);
         if(n.contains("lintang")||n.contains("anak perempuan")||n.contains("putri")||n.contains("girl"))return GIRL;
         if(n.contains("zhafran")||n.contains("anak laki")||n.contains("putra")||n.contains("boy"))return BOY;
