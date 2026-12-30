@@ -152,7 +152,7 @@ public class MainActivity extends Activity {
 
         root.addView(label("8. Mesin video lokal"));
         TextView localInfo = new TextView(this);
-        localInfo.setText("Video dibuat langsung di HP. Tidak perlu alamat server, token, atau akun hosting.");
+        localInfo.setText("Adegan 3D direkam langsung dari layar HP menjadi MP4 tanpa audio. Naskah ditampilkan di bawah video untuk dubbing manual.");
         localInfo.setTextColor(Color.LTGRAY); localInfo.setTextSize(13); root.addView(localInfo);
 
         Button plan=new Button(this); plan.setText("SUSUN NASKAH & ADEGAN"); root.addView(plan);
@@ -170,7 +170,7 @@ public class MainActivity extends Activity {
         status=new TextView(this); status.setTextColor(Color.rgb(120,220,180));
         status.setTextSize(13); status.setPadding(4,14,4,14); root.addView(status);
         TextView notice=new TextView(this);
-        notice.setText("Mesin animasi 2D lokal: karakter, latar, dan gerakan adegan dibuat di HP. Mulut karakter bergerak mengikuti naik-turun suara dialog agar tampak sedang berbicara; ini pendekatan sederhana, bukan lip-sync AI per kata. Gunakan format Nama Tokoh: dialog, satu tokoh per baris. Suara dibedakan untuk Ayah/pria dewasa, Ibu/wanita dewasa, Zhafran/anak laki-laki, dan Lintang/anak perempuan; gerak mulut mengikuti giliran bicara. Hasil suara bergantung pada suara Bahasa Indonesia yang tersedia di HP. Belum menghasilkan manusia realistis. ZHALIN tidak meminta izin membaca pesan, panggilan, kontak, galeri, atau notifikasi.");
+        notice.setText("Studio ini membuat pratinjau adegan 3D dari tokoh dan dialog yang ditulis. Tekan BUAT VIDEO MP4 untuk membuka studio, lalu pilih REKAM MP4 dan izinkan perekaman layar. Video disimpan tanpa suara di Movies/ZHALIN; naskah lengkap tersedia di bawah pratinjau untuk dubbing manual. Kualitas gerak dan bentuk karakter mengikuti prototipe 3D yang tersedia.");
         notice.setTextColor(Color.LTGRAY); notice.setTextSize(12); root.addView(notice);
         setContentView(scroll);
     }
