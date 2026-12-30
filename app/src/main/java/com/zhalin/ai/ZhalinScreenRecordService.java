@@ -132,9 +132,13 @@ public final class ZhalinScreenRecordService extends Service {
         if (projection != null) { MediaProjection old = projection; projection = null; try { old.stop(); } catch (Exception ignored) { } }
         if (outputDescriptor != null) { try { outputDescriptor.close(); } catch (IOException ignored) { } outputDescriptor = null; }
         if (outputUri != null) {
-            ContentValues values = new ContentValues();
-            if (Build.VERSION.SDK_INT >= 29) values.put(MediaStore.Video.Media.IS_PENDING, 0);
-            getContentResolver().update(outputUri, values, null, null);
+            if (recordingStarted) {
+                ContentValues values = new ContentValues();
+                if (Build.VERSION.SDK_INT >= 29) values.put(MediaStore.Video.Media.IS_PENDING, 0);
+                getContentResolver().update(outputUri, values, null, null);
+            } else {
+                getContentResolver().delete(outputUri, null, null);
+            }
             outputUri = null;
         }
         recordingStarted = false;
