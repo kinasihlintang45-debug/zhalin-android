@@ -40,6 +40,7 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
           ZHALIN_RENDER: '1'
+          ZHALIN_STORY_JSON: '{"title":"Petualangan di Pantai","cast":["Ayah","Nara"],"dialogue":["Ayah: Kita bermain di pantai hari ini.","Nara: Aku melihat ombak besar!"]}'
         run: |
           xvfb-run -a -s "-screen 0 1280x720x24" \
             /tmp/godot/Godot_v4.8-stable_linux.x86_64 \
