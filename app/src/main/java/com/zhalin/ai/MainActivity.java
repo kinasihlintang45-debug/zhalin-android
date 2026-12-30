@@ -130,6 +130,14 @@ public class MainActivity extends Activity {
         duration=choices(new String[]{"15 detik","30 detik","60 detik","90 detik"}); root.addView(duration);
         root.addView(label("5. Gaya visual"));
         style=choices(new String[]{"Animasi 3D","Film realistis","Anime","Kartun 2D","Sinematik"}); root.addView(style);
+        Button preview3d=new Button(this); preview3d.setText("BUKA PRATINJAU 3D GODOT"); root.addView(preview3d);
+        preview3d.setOnClickListener(v->{
+            Intent preview=new Intent(this,GodotPreviewActivity.class);
+            preview.putExtra("zhalin_title",projectName.getText().toString());
+            preview.putExtra("zhalin_cast",characters.getText().toString());
+            preview.putExtra("zhalin_dialogue",dialogue.getText().toString());
+            startActivity(preview);
+        });
         root.addView(label("6. Gaya suara"));
         voice=choices(new String[]{"Suara natural","Ceria dan ekspresif","Lembut","Dramatis","Narator dokumenter"}); root.addView(voice);
 

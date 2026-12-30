@@ -6,9 +6,41 @@ android {
     compileSdk 35
     defaultConfig {
         applicationId 'com.zhalin.ai'
-        minSdk 23
+        minSdk 24
         targetSdk 35
         versionCode 12
         versionName '2.1'
+
+        // Preserve Godot hidden project asset directories in the APK.
+        aaptOptions {
+            ignoreAssetsPattern "!.svn:!.git:!.gitignore:!.ds_store:!*.scc:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"
+        }
+    }
+}
+
+dependencies {
+    // Godot 4.8 Android engine library published on Maven Central.
+    implementation 'org.godotengine:godot:4.8.0.stable'
+
+    // The Godot project export preset will place its project AAR/JAR files here.
+    implementation fileTree(dir: 'libs', include: ['**/*.jar', '**/*.aar'])
+
+    // Dependencies required by Godot's Android embedding API.
+    implementation 'androidx.core:core-splashscreen:1.2.0'
+    implementation 'androidx.fragment:fragment:1.9.1'
+}
+
+ 
+// Export the Godot project as an Android AAR when CI supplies a configured Godot editor.
+// GODOT_BIN must point to Godot 4.8 with Android export templates and SDK configured.
+def godotBinary = System.getenv("GODOT_BIN") ?: ""
+if (!godotBinary.isEmpty()) {
+    tasks.register("exportGodotProject", Exec) {
+        workingDir file("../godot")
+        executable godotBinary
+        args "--headless", "--path", ".", "--export-release", "Android AAR", "../app/libs/zhalin-godot-project.aar"
+    }
+    afterEvaluate {
+        tasks.named("preBuild").configure { dependsOn("exportGodotProject") }
     }
 }

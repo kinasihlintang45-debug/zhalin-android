@@ -162,22 +162,22 @@ func _create_editor_ui() -> void:
 	column.add_child(hint)
 
 	var subtitle_panel := PanelContainer.new()
-	subtitle_panel.anchor_left = 0.42
-	subtitle_panel.anchor_right = 0.98
-	subtitle_panel.anchor_top = 0.80
-	subtitle_panel.anchor_bottom = 0.97
+	subtitle_panel.anchor_left = 0.56
+	subtitle_panel.anchor_right = 0.985
+	subtitle_panel.anchor_top = 0.865
+	subtitle_panel.anchor_bottom = 0.975
 	layer.add_child(subtitle_panel)
 	var subtitle_column := VBoxContainer.new()
 	subtitle_panel.add_child(subtitle_column)
 	speaker_label = Label.new()
 	speaker_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	speaker_label.add_theme_font_size_override("font_size", 20)
+	speaker_label.add_theme_font_size_override("font_size", 15)
 	speaker_label.add_theme_color_override("font_color", Color("#245c91"))
 	subtitle_column.add_child(speaker_label)
 	subtitle_label = Label.new()
 	subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	subtitle_label.add_theme_font_size_override("font_size", 18)
+	subtitle_label.add_theme_font_size_override("font_size", 14)
 	subtitle_column.add_child(subtitle_label)
 
 func _build_story() -> void:
