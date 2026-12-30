@@ -128,8 +128,8 @@ public class MainActivity extends Activity {
         speakerVoices=field("Contoh: Raka=Pria dewasa; Sari=Wanita dewasa; Bimo=Anak laki-laki; Nia=Anak perempuan",2); root.addView(speakerVoices);
         root.addView(label("4. Durasi video"));
         duration=choices(new String[]{"15 detik","30 detik","60 detik","90 detik"}); root.addView(duration);
-        root.addView(label("5. Gaya visual"));
-        style=choices(new String[]{"Animasi 3D","Film realistis","Anime","Kartun 2D","Sinematik"}); root.addView(style);
+        root.addView(label("5. Gaya visual — renderer video saat ini masih 2D"));
+        style=choices(new String[]{"Animasi 2D (mesin saat ini)","Film realistis (pratinjau 2D)","Anime (pratinjau 2D)","Kartun 2D","Sinematik (pratinjau 2D)"}); root.addView(style);
         root.addView(label("6. Gaya suara"));
         voice=choices(new String[]{"Suara natural","Ceria dan ekspresif","Lembut","Dramatis","Narator dokumenter"}); root.addView(voice);
 
@@ -162,7 +162,7 @@ public class MainActivity extends Activity {
         status=new TextView(this); status.setTextColor(Color.rgb(120,220,180));
         status.setTextSize(13); status.setPadding(4,14,4,14); root.addView(status);
         TextView notice=new TextView(this);
-        notice.setText("Mesin animasi 2D lokal: karakter, latar, dan gerakan adegan dibuat di HP. Mulut karakter bergerak mengikuti naik-turun suara dialog agar tampak sedang berbicara; ini pendekatan sederhana, bukan lip-sync AI per kata. Gunakan format Nama Tokoh: dialog, satu tokoh per baris. Suara dibedakan untuk Ayah/pria dewasa, Ibu/wanita dewasa, Zhafran/anak laki-laki, dan Lintang/anak perempuan; gerak mulut mengikuti giliran bicara. Hasil suara bergantung pada suara Bahasa Indonesia yang tersedia di HP. Belum menghasilkan manusia realistis. ZHALIN tidak meminta izin membaca pesan, panggilan, kontak, galeri, atau notifikasi.");
+        notice.setText("PERINGATAN JUJUR: renderer MP4 yang terpasang di APK ini masih 2D. Pilihan gaya di atas tidak mengubahnya menjadi 3D. Pratinjau Godot 3D belum terhubung ke tombol BUAT VIDEO MP4. Jangan anggap hasil MP4 dari tombol ini sebagai video 3D. Mesin animasi 2D lokal: karakter, latar, dan gerakan adegan dibuat di HP. Mulut karakter bergerak mengikuti naik-turun suara dialog agar tampak sedang berbicara; ini pendekatan sederhana, bukan lip-sync AI per kata. Gunakan format Nama Tokoh: dialog, satu tokoh per baris. Suara dibedakan untuk Ayah/pria dewasa, Ibu/wanita dewasa, Zhafran/anak laki-laki, dan Lintang/anak perempuan; gerak mulut mengikuti giliran bicara. Hasil suara bergantung pada suara Bahasa Indonesia yang tersedia di HP. Belum menghasilkan manusia realistis. ZHALIN tidak meminta izin membaca pesan, panggilan, kontak, galeri, atau notifikasi.");
         notice.setTextColor(Color.LTGRAY); notice.setTextSize(12); root.addView(notice);
         setContentView(scroll);
     }
