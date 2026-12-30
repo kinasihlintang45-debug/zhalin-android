@@ -14,6 +14,8 @@ import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.provider.MediaStore;
 import android.util.DisplayMetrics;
@@ -54,7 +56,7 @@ public final class ZhalinScreenRecordService extends Service {
             if (projection == null) throw new IOException("Izin perekaman layar tidak tersedia.");
             projection.registerCallback(new MediaProjection.Callback() {
                 @Override public void onStop() { stopRecording(); }
-            }, null);
+            }, new Handler(Looper.getMainLooper()));
             startRecorder();
             recordingStarted = true;
         } catch (Exception error) {
@@ -85,8 +87,9 @@ public final class ZhalinScreenRecordService extends Service {
         DisplayMetrics metrics = new DisplayMetrics();
         WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         wm.getDefaultDisplay().getRealMetrics(metrics);
-        int width = Math.max(2, metrics.widthPixels & ~1);
-        int height = Math.max(2, metrics.heightPixels & ~1);
+        float scale = Math.min(1.0f, Math.min(1920.0f / metrics.widthPixels, 1080.0f / metrics.heightPixels));
+        int width = Math.max(2, ((int) (metrics.widthPixels * scale)) & ~1);
+        int height = Math.max(2, ((int) (metrics.heightPixels * scale)) & ~1);
         int density = metrics.densityDpi;
 
         ContentValues values = new ContentValues();
