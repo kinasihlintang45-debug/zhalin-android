@@ -18,6 +18,9 @@ var speaker_label: Label
 var cast_input: TextEdit
 var dialogue_input: TextEdit
 var title_input: LineEdit
+var world_environment: WorldEnvironment
+var ground_node: MeshInstance3D
+var story_description := ""
 
 const SHIRT_COLORS := ["#477fba", "#d77c9b", "#6b9b79", "#b58a52", "#8a79bd", "#4b9da3"]
 
@@ -86,6 +89,7 @@ func _load_sample() -> void:
 				get_tree().quit(2)
 				return
 			title_input.text = title
+			story_description = str(parsed.get("description", title)).strip_edges()
 			var cast_lines := PackedStringArray()
 			for character in cast_data:
 				var character_name := str(character).strip_edges()
@@ -102,12 +106,15 @@ func _load_sample() -> void:
 				return
 			cast_input.text = "\\n".join(cast_lines)
 			dialogue_input.text = "\\n".join(dialogue_lines_input)
+			_apply_story_environment()
 			_build_story()
 			return
 		push_error("ZHALIN_STORY_JSON is invalid; refusing to render the built-in sample.")
 		get_tree().quit(2)
 		return
 	title_input.text = "Sepeda, Vespa Tua, dan Makan Siang"
+	story_description = title_input.text
+	_apply_story_environment()
 	cast_input.text = "Ayah\\nZhafran\\nLintang"
 	dialogue_input.text = "Zhafran: Yah, ayo kita bersepeda!\\nLintang: Aku ikut Ayah!\\nAyah: Baik, kita berangkat bersama.\\nZhafran: Lihat, Lintang! Aku bisa lebih cepat!\\nLintang: Tunggu aku, Kak!"
 	_build_story()
@@ -228,6 +235,7 @@ func _create_world() -> void:
 	environment.ambient_light_color = Color("#fff0d9")
 	environment.ambient_light_energy = 0.75
 	world.environment = environment
+	world_environment = world
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
@@ -240,7 +248,33 @@ func _create_world() -> void:
 	ground.mesh = plane
 	ground.position.y = -0.06
 	ground.material_override = _material(Color("#8fbd82"))
+	ground_node = ground
 	add_child(ground)
+
+func _apply_story_environment() -> void:
+	# Derive the 3D stage palette from the current story, never from a prior render.
+	var text := story_description.to_lower()
+	var sky := Color("#a9d5ed")
+	var ground := Color("#8fbd82")
+	if text.contains("pantai") or text.contains("laut") or text.contains("ombak") or text.contains("pulau"):
+		sky = Color("#83c9ed")
+		ground = Color("#d9c18e")
+	elif text.contains("hutan") or text.contains("kebun") or text.contains("pepohonan") or text.contains("rimba"):
+		sky = Color("#9fc9a8")
+		ground = Color("#527b4d")
+	elif text.contains("malam") or text.contains("bintang") or text.contains("bulan"):
+		sky = Color("#172744")
+		ground = Color("#34465a")
+	elif text.contains("salju") or text.contains("gunung") or text.contains("dingin"):
+		sky = Color("#b9d5e8")
+		ground = Color("#d7e2e9")
+	elif text.contains("kota") or text.contains("jalan") or text.contains("gedung"):
+		sky = Color("#aab8c8")
+		ground = Color("#737b83")
+	if world_environment != null and world_environment.environment != null:
+		world_environment.environment.background_color = sky
+	if ground_node != null:
+		ground_node.material_override = _material(ground)
 
 func _create_camera() -> void:
 	var camera := Camera3D.new()
