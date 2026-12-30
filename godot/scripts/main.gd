@@ -71,25 +71,42 @@ func _load_sample() -> void:
 	# CI and future Android handoff can provide a fresh story payload per render.
 	# Never reuse a previous story's title, cast, or dialogue when a payload exists.
 	var story_json := OS.get_environment("ZHALIN_STORY_JSON")
+	if _is_movie_render() and story_json.is_empty():
+		push_error("ZHALIN_STORY_JSON is required for a render; refusing to reuse the built-in sample.")
+		get_tree().quit(2)
+		return
 	if not story_json.is_empty():
 		var parsed: Variant = JSON.parse_string(story_json)
 		if parsed is Dictionary:
-			title_input.text = str(parsed.get("title", "Cerita ZHALIN"))
+			var title := str(parsed.get("title", "")).strip_edges()
+			var cast_data: Variant = parsed.get("cast", [])
+			var dialogue_data: Variant = parsed.get("dialogue", [])
+			if title.is_empty() or not cast_data is Array or not dialogue_data is Array:
+				push_error("Story payload must contain a title, cast array, and dialogue array.")
+				get_tree().quit(2)
+				return
+			title_input.text = title
 			var cast_lines := PackedStringArray()
-			for character in parsed.get("cast", []):
+			for character in cast_data:
 				var character_name := str(character).strip_edges()
 				if not character_name.is_empty() and not cast_lines.has(character_name):
 					cast_lines.append(character_name)
-			cast_input.text = "\\n".join(cast_lines)
 			var dialogue_lines_input := PackedStringArray()
-			for line in parsed.get("dialogue", []):
+			for line in dialogue_data:
 				var clean_line := str(line).strip_edges()
 				if not clean_line.is_empty():
 					dialogue_lines_input.append(clean_line)
+			if cast_lines.is_empty() or dialogue_lines_input.is_empty():
+				push_error("Story payload has no usable cast or dialogue; refusing to render stale sample content.")
+				get_tree().quit(2)
+				return
+			cast_input.text = "\\n".join(cast_lines)
 			dialogue_input.text = "\\n".join(dialogue_lines_input)
 			_build_story()
 			return
-		push_warning("ZHALIN_STORY_JSON invalid; using the built-in sample.")
+		push_error("ZHALIN_STORY_JSON is invalid; refusing to render the built-in sample.")
+		get_tree().quit(2)
+		return
 	title_input.text = "Sepeda, Vespa Tua, dan Makan Siang"
 	cast_input.text = "Ayah\\nZhafran\\nLintang"
 	dialogue_input.text = "Zhafran: Yah, ayo kita bersepeda!\\nLintang: Aku ikut Ayah!\\nAyah: Baik, kita berangkat bersama.\\nZhafran: Lihat, Lintang! Aku bisa lebih cepat!\\nLintang: Tunggu aku, Kak!"
@@ -228,10 +245,11 @@ func _create_world() -> void:
 func _create_camera() -> void:
 	var camera := Camera3D.new()
 	camera.position = Vector3(0.0, 3.1, 9.8)
-	camera.look_at(Vector3(0.0, 1.25, 0.0), Vector3.UP)
 	camera.current = true
 	camera.fov = 48.0
+	# look_at() requires the camera to be inside the SceneTree.
 	add_child(camera)
+	camera.look_at(Vector3(0.0, 1.25, 0.0), Vector3.UP)
 
 func _create_character(label: String, origin: Vector3, shirt_color: Color, index: int) -> void:
 	var root := Node3D.new()
