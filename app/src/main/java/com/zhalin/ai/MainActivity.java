@@ -157,8 +157,9 @@ public class MainActivity extends Activity {
             ClipboardManager cm=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
             cm.setPrimaryClip(ClipData.newPlainText("Naskah ZHALIN",result.getText()));toast("Naskah disalin.");
         });
-        renderButton=new Button(this); renderButton.setText("BUAT VIDEO MP4"); root.addView(renderButton);
-        renderButton.setOnClickListener(v->renderVideo());
+        renderButton=new Button(this); renderButton.setText("RENDER VIDEO 3D BELUM SIAP"); renderButton.setEnabled(false); root.addView(renderButton);
+        // Safety gate: do not let users generate another misleading 2D MP4 while
+        // the Godot Android renderer and MP4 frame encoder are not integrated.
         status=new TextView(this); status.setTextColor(Color.rgb(120,220,180));
         status.setTextSize(13); status.setPadding(4,14,4,14); root.addView(status);
         TextView notice=new TextView(this);
