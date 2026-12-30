@@ -3,7 +3,7 @@ name: Build ZHALIN AI APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, integrate-godot-3d ]
 
 permissions:
   contents: read
