@@ -107,8 +107,8 @@ func _load_sample() -> void:
 				push_error("Story payload has no usable cast or dialogue; refusing to render stale sample content.")
 				get_tree().quit(2)
 				return
-			cast_input.text = "\\n".join(cast_lines)
-			dialogue_input.text = "\\n".join(dialogue_lines_input)
+			cast_input.text = "\n".join(cast_lines)
+			dialogue_input.text = "\n".join(dialogue_lines_input)
 			_apply_story_environment()
 			_build_story()
 			return
@@ -118,8 +118,8 @@ func _load_sample() -> void:
 	title_input.text = "Sepeda, Vespa Tua, dan Makan Siang"
 	story_description = title_input.text
 	_apply_story_environment()
-	cast_input.text = "Ayah\\nZhafran\\nLintang"
-	dialogue_input.text = "Zhafran: Yah, ayo kita bersepeda!\\nLintang: Aku ikut Ayah!\\nAyah: Baik, kita berangkat bersama.\\nZhafran: Lihat, Lintang! Aku bisa lebih cepat!\\nLintang: Tunggu aku, Kak!"
+	cast_input.text = "Ayah\nZhafran\nLintang"
+	dialogue_input.text = "Zhafran: Yah, ayo kita bersepeda!\nLintang: Aku ikut Ayah!\nAyah: Baik, kita berangkat bersama.\nZhafran: Lihat, Lintang! Aku bisa lebih cepat!\nLintang: Tunggu aku, Kak!"
 	_build_story()
 
 func _create_editor_ui() -> void:
@@ -130,7 +130,7 @@ func _create_editor_ui() -> void:
 	panel.anchor_right = 0.39
 	panel.anchor_top = 0.035
 	panel.anchor_bottom = 0.70
-	panel.visible = not _is_movie_render()
+	panel.visible = not _is_movie_render() and not OS.has_feature("android")
 	layer.add_child(panel)
 	var column := VBoxContainer.new()
 	panel.add_child(column)
@@ -169,6 +169,7 @@ func _create_editor_ui() -> void:
 	subtitle_panel.anchor_right = 0.985
 	subtitle_panel.anchor_top = 0.865
 	subtitle_panel.anchor_bottom = 0.975
+	subtitle_panel.visible = false # Full dubbing script is displayed below the 3D viewport by Android.
 	layer.add_child(subtitle_panel)
 	var subtitle_column := VBoxContainer.new()
 	subtitle_panel.add_child(subtitle_column)

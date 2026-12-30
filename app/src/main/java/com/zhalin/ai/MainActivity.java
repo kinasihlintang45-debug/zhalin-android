@@ -152,7 +152,7 @@ public class MainActivity extends Activity {
 
         root.addView(label("8. Mesin video lokal"));
         TextView localInfo = new TextView(this);
-        localInfo.setText("Video dibuat langsung di HP. Tidak perlu alamat server, token, atau akun hosting.");
+        localInfo.setText("Adegan 3D direkam langsung dari layar HP menjadi MP4 tanpa audio. Naskah ditampilkan di bawah video untuk dubbing manual.");
         localInfo.setTextColor(Color.LTGRAY); localInfo.setTextSize(13); root.addView(localInfo);
 
         Button plan=new Button(this); plan.setText("SUSUN NASKAH & ADEGAN"); root.addView(plan);
@@ -170,7 +170,7 @@ public class MainActivity extends Activity {
         status=new TextView(this); status.setTextColor(Color.rgb(120,220,180));
         status.setTextSize(13); status.setPadding(4,14,4,14); root.addView(status);
         TextView notice=new TextView(this);
-        notice.setText("Mesin animasi 2D lokal: karakter, latar, dan gerakan adegan dibuat di HP. Mulut karakter bergerak mengikuti naik-turun suara dialog agar tampak sedang berbicara; ini pendekatan sederhana, bukan lip-sync AI per kata. Gunakan format Nama Tokoh: dialog, satu tokoh per baris. Suara dibedakan untuk Ayah/pria dewasa, Ibu/wanita dewasa, Zhafran/anak laki-laki, dan Lintang/anak perempuan; gerak mulut mengikuti giliran bicara. Hasil suara bergantung pada suara Bahasa Indonesia yang tersedia di HP. Belum menghasilkan manusia realistis. ZHALIN tidak meminta izin membaca pesan, panggilan, kontak, galeri, atau notifikasi.");
+        notice.setText("Studio ini membuat pratinjau adegan 3D dari tokoh dan dialog yang ditulis. Tekan BUAT VIDEO MP4 untuk membuka studio, lalu pilih REKAM MP4 dan izinkan perekaman layar. Video disimpan tanpa suara di Movies/ZHALIN; naskah lengkap tersedia di bawah pratinjau untuk dubbing manual. Kualitas gerak dan bentuk karakter mengikuti prototipe 3D yang tersedia.");
         notice.setTextColor(Color.LTGRAY); notice.setTextSize(12); root.addView(notice);
         setContentView(scroll);
     }
@@ -440,33 +440,17 @@ public class MainActivity extends Activity {
     private void renderVideo() {
         final String idea = prompt.getText().toString().trim();
         if (idea.isEmpty()) { prompt.setError("Tuliskan ide video terlebih dahulu"); return; }
-        if (result.length() == 0) buildPlan();
-        final String people = characters.getText().toString().trim();
+        final String cast = characters.getText().toString().trim();
         final String spoken = dialogue.getText().toString().trim();
-        final String selectedStyle = style.getSelectedItem().toString();
-        final int seconds = durationSeconds();
-        final int voiceStyle = voice.getSelectedItemPosition();
-        final String voiceMap = speakerVoices.getText().toString().trim();
-        renderButton.setEnabled(false);
-        status.setText("Menyiapkan suara dan adegan di HP. Proses dapat memerlukan beberapa menit...");
-        worker.execute(() -> {
-            try {
-                File rendered = LocalVideoRenderer.render(this, idea, people, spoken, seconds, selectedStyle, voiceStyle, voiceMap);
-                Uri saved;
-                try (InputStream input = new FileInputStream(rendered)) { saved = saveVideo(input); }
-                runOnUiThread(() -> {
-                    status.setText("Berhasil! Video MP4 tersimpan di Movies/ZHALIN.");
-                    renderButton.setEnabled(true);
-                    Intent view = new Intent(Intent.ACTION_VIEW);
-                    view.setDataAndType(saved, "video/mp4");
-                    view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    try { startActivity(view); } catch (Exception ex) { toast("Video tersimpan di Movies/ZHALIN."); }
-                });
-            } catch (Exception ex) {
-                final String message = ex.getMessage() == null ? "Terjadi kesalahan saat membuat video." : ex.getMessage();
-                runOnUiThread(() -> { status.setText("Gagal: " + message); renderButton.setEnabled(true); });
-            }
-        });
+        if (cast.isEmpty()) { characters.setError("Masukkan nama tokoh"); return; }
+        if (spoken.isEmpty()) { dialogue.setError("Masukkan dialog untuk naskah dubbing"); return; }
+        Intent preview = new Intent(this, GodotPreviewActivity.class);
+        String title = projectName.getText().toString().trim();
+        preview.putExtra("zhalin_title", title.isEmpty() ? idea : title);
+        preview.putExtra("zhalin_cast", cast);
+        preview.putExtra("zhalin_dialogue", spoken);
+        status.setText("Studio 3D dibuka. Tekan REKAM MP4, izinkan perekaman layar, lalu tekan SELESAI untuk menyimpan video tanpa audio.");
+        startActivity(preview);
     }
     private void addField(DataOutputStream out,String boundary,String name,String value)throws IOException{
         out.writeBytes("--"+boundary+"\r\n");
