@@ -130,7 +130,7 @@ func _create_editor_ui() -> void:
 	panel.anchor_right = 0.39
 	panel.anchor_top = 0.035
 	panel.anchor_bottom = 0.70
-	panel.visible = not _is_movie_render()
+	panel.visible = not _is_movie_render() and not OS.has_feature("android")
 	layer.add_child(panel)
 	var column := VBoxContainer.new()
 	panel.add_child(column)
