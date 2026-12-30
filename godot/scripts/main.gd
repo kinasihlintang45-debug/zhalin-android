@@ -68,9 +68,31 @@ func _process(delta: float) -> void:
 			leg.rotation.z = sin(elapsed * 2.0 + float(leg_index) + float(i)) * (0.035 if not speaking else 0.07)
 
 func _load_sample() -> void:
+	# CI and future Android handoff can provide a fresh story payload per render.
+	# Never reuse a previous story's title, cast, or dialogue when a payload exists.
+	var story_json := OS.get_environment("ZHALIN_STORY_JSON")
+	if not story_json.is_empty():
+		var parsed: Variant = JSON.parse_string(story_json)
+		if parsed is Dictionary:
+			title_input.text = str(parsed.get("title", "Cerita ZHALIN"))
+			var cast_lines := PackedStringArray()
+			for character in parsed.get("cast", []):
+				var character_name := str(character).strip_edges()
+				if not character_name.is_empty() and not cast_lines.has(character_name):
+					cast_lines.append(character_name)
+			cast_input.text = "\\n".join(cast_lines)
+			var dialogue_lines_input := PackedStringArray()
+			for line in parsed.get("dialogue", []):
+				var clean_line := str(line).strip_edges()
+				if not clean_line.is_empty():
+					dialogue_lines_input.append(clean_line)
+			dialogue_input.text = "\\n".join(dialogue_lines_input)
+			_build_story()
+			return
+		push_warning("ZHALIN_STORY_JSON invalid; using the built-in sample.")
 	title_input.text = "Sepeda, Vespa Tua, dan Makan Siang"
-	cast_input.text = "Ayah\nZhafran\nLintang"
-	dialogue_input.text = "Zhafran: Yah, ayo kita bersepeda!\nLintang: Aku ikut Ayah!\nAyah: Baik, kita berangkat bersama.\nZhafran: Lihat, Lintang! Aku bisa lebih cepat!\nLintang: Tunggu aku, Kak!"
+	cast_input.text = "Ayah\\nZhafran\\nLintang"
+	dialogue_input.text = "Zhafran: Yah, ayo kita bersepeda!\\nLintang: Aku ikut Ayah!\\nAyah: Baik, kita berangkat bersama.\\nZhafran: Lihat, Lintang! Aku bisa lebih cepat!\\nLintang: Tunggu aku, Kak!"
 	_build_story()
 
 func _create_editor_ui() -> void:
