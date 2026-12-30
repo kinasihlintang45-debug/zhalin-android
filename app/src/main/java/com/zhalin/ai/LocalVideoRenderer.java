@@ -295,28 +295,46 @@ final class LocalVideoRenderer {
         boolean warm = style.contains("Film") || style.contains("Sinematik");
         int sky = anime ? 0xff8fc9ef : warm ? 0xffe8b77e : 0xff9ed8e8;
         c.drawColor(sky);
-        // Sun, drifting clouds, distant hills and a small family home.
+        String lower = (story + " " + dialogue).toLowerCase(Locale.ROOT);
+        boolean beach = lower.contains("pantai") || lower.contains("laut") || lower.contains("ombak");
+        boolean school = lower.contains("sekolah") || lower.contains("kelas") || lower.contains("belajar");
+        boolean forest = lower.contains("hutan") || lower.contains("pohon") || lower.contains("kebun");
+        boolean city = lower.contains("kota") || lower.contains("jalan raya") || lower.contains("gedung");
+        boolean space = lower.contains("luar angkasa") || lower.contains("planet") || lower.contains("roket");
+        // Scene background now follows the submitted story instead of always drawing the same house.
         p.setColor(0xffffe6a0); c.drawCircle(535, 62, 27, p);
         p.setColor(0xfff5fbff);
         float cloudX = (frame * 1.3f) % 760 - 90;
-        c.drawCircle(cloudX, 72, 17, p); c.drawCircle(cloudX+20, 63, 23, p);
-        c.drawCircle(cloudX+43, 74, 16, p);
-        p.setColor(0xff79b98b);
-        c.drawOval(-80, 180, 300, 285, p); c.drawOval(250, 168, 720, 285, p);
-        // Home and yard.
-        p.setColor(0xfff1d4a6); c.drawRect(420, 142, 590, 260, p);
-        p.setColor(0xff9c5542);
-        PathLike.roof(c,p,405,145,505,82,605,145);
-        p.setColor(0xff6a4637); c.drawRect(485, 195, 526, 260, p);
-        p.setColor(0xffa9d8e8); c.drawRect(438, 166, 470, 196, p);
-        p.setColor(0xff78a96e); c.drawRect(0, 255, WIDTH, HEIGHT, p);
-        p.setColor(0xffd9c18e); c.drawRect(0, 284, WIDTH, 310, p);
-        p.setColor(0xfff7e7bf); p.setStrokeWidth(2);
-        for(int i=0;i<7;i++) c.drawLine(i*110-20, 296, i*110+35, 296, p);
-
-        String lower = (story + " " + characters).toLowerCase(Locale.ROOT);
-        boolean bicycleStory = lower.contains("sepeda") || lower.contains("vespa") ||
-                               lower.contains("zhafran") || lower.contains("lintang");
+        if (!space) { c.drawCircle(cloudX, 72, 17, p); c.drawCircle(cloudX+20, 63, 23, p); c.drawCircle(cloudX+43, 74, 16, p); }
+        if (space) {
+            c.drawColor(0xff101a3a);
+            p.setColor(0xfff7f1cf);
+            for (int i=0;i<35;i++) c.drawCircle((i*83)%WIDTH,(i*47)%HEIGHT,1.5f,p);
+            p.setColor(0xff6678a8); c.drawCircle(510,145,62,p);
+            p.setColor(0xff9fc4e8); c.drawCircle(495,128,13,p);
+        } else if (beach) {
+            p.setColor(0xffe7c46f); c.drawRect(0,190,WIDTH,HEIGHT,p);
+            p.setColor(0xff258eb5); c.drawRect(0,125,WIDTH,235,p);
+            p.setColor(0xffd7f3f5); c.drawOval(80,165,230,180,p); c.drawOval(360,205,520,220,p);
+        } else if (forest) {
+            p.setColor(0xff477d58); c.drawRect(0,175,WIDTH,HEIGHT,p);
+            for(int i=0;i<7;i++){float tx=35+i*100;p.setColor(0xff684a32);c.drawRect(tx,95,tx+18,275,p);p.setColor(i%2==0?0xff26764b:0xff398b54);c.drawCircle(tx+9,95,48,p);}
+        } else if (school) {
+            p.setColor(0xffe7d6b5); c.drawRect(370,105,610,255,p);
+            p.setColor(0xffbd574b); PathLike.roof(c,p,350,108,490,48,630,108);
+            p.setColor(0xff78a96e); c.drawRect(0,255,WIDTH,HEIGHT,p);
+        } else if (city) {
+            p.setColor(0xff697f96); for(int i=0;i<6;i++){float bx=i*112;p.setColor(0xff60758c);c.drawRect(bx,95+(i%3)*28,bx+75,260,p);p.setColor(0xffffe7a2);for(int wy=120;wy<240;wy+=35)c.drawRect(bx+12,wy,bx+22,wy+12,p);}
+            p.setColor(0xff50545a); c.drawRect(0,260,WIDTH,HEIGHT,p);
+        } else {
+            p.setColor(0xff79b98b); c.drawOval(-80,180,300,285,p); c.drawOval(250,168,720,285,p);
+            p.setColor(0xfff1d4a6); c.drawRect(420,142,590,260,p);
+            p.setColor(0xff9c5542); PathLike.roof(c,p,405,145,505,82,605,145);
+            p.setColor(0xff6a4637); c.drawRect(485,195,526,260,p);
+            p.setColor(0xffa9d8e8); c.drawRect(438,166,470,196,p);
+            p.setColor(0xff78a96e); c.drawRect(0,255,WIDTH,HEIGHT,p);
+        }
+        boolean bicycleStory = lower.contains("sepeda") || lower.contains("vespa") || lower.contains("skuter");
         if (!bicycleStory) {
             // Generic animated characters for other prompts.
             float x = 105 + (float)Math.sin(t*1.3)*28;
@@ -347,20 +365,35 @@ final class LocalVideoRenderer {
                 drawPerson(c,p,360,191,0xff4b4b55,0xffffd0a0,phase,maleMouth);
             }
         }
-        // Gentle animated title strip and scene caption.
+        // Show only the dialogue line active at this moment; never burn the whole old script into every frame.
         p.setColor(0xaa102033); c.drawRoundRect(18,14,360,53,12,12,p);
         p.setColor(0xffffffff); p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD)); p.setTextSize(19);
         c.drawText("ZHALIN AI • ADEGAN " + (scene+1),30,40,p);
         p.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD)); p.setTextSize(17);
         p.setColor(0xff203448);
-        String caption = scene==0 ? "Petualangan dimulai" : scene==1 ? "Ayah datang!" : "Saatnya bersama keluarga";
+        String caption = space ? "Petualangan luar angkasa" : beach ? "Di tepi pantai" : school ? "Di sekolah" : forest ? "Di alam terbuka" : city ? "Di tengah kota" : bicycleStory ? (scene==0?"Mulai bersepeda":scene==1?"Perjalanan berlangsung":"Tiba di tujuan") : (scene==0?"Awal cerita":scene==1?"Aksi utama":"Penutup cerita");
         c.drawRoundRect(18, HEIGHT-48, 390, HEIGHT-12, 10,10,p);
         p.setColor(0xffffffff); c.drawText(caption,30,HEIGHT-25,p);
-        String spokenLine = dialogue == null || dialogue.trim().isEmpty() ? story : dialogue;
+        String spokenLine = activeDialogueText(pcm, frame, dialogue);
+        if (spokenLine.isEmpty()) spokenLine = "";
         if (spokenLine.length() > 115) spokenLine = spokenLine.substring(0, 112) + "...";
-        p.setTextSize(14); p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
-        p.setColor(0xdd102033); c.drawRoundRect(18, HEIGHT-104, WIDTH-18, HEIGHT-58, 9,9,p);
-        p.setColor(0xffffffff); drawWrapped(c,p,spokenLine,29,HEIGHT-76,WIDTH-58,17,2);
+        if (!spokenLine.isEmpty()) {
+            p.setTextSize(14); p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
+            p.setColor(0xdd102033); c.drawRoundRect(18, HEIGHT-104, WIDTH-18, HEIGHT-58, 9,9,p);
+            p.setColor(0xffffffff); drawWrapped(c,p,spokenLine,29,HEIGHT-76,WIDTH-58,17,2);
+        }
+    }
+
+    private static String activeDialogueText(PcmAudio pcm,int frame,String dialogue) {
+        List<DialogueLine> lines=parseDialogue(dialogue,"");
+        if(lines.isEmpty()||pcm.spans.isEmpty()) return "";
+        int sample=(int)((long)frame*pcm.sampleRate/FPS);
+        int count=Math.min(lines.size(),pcm.spans.size());
+        for(int i=0;i<count;i++){
+            SpeechSpan span=pcm.spans.get(i);
+            if(sample>=span.startSample && sample<span.endSample) return lines.get(i).speaker+": "+lines.get(i).text;
+        }
+        return "";
     }
 
     // Estimate speech activity from synthesized PCM audio and animate mouth opening.
