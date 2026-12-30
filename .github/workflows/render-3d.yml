@@ -3,7 +3,7 @@ name: Render ZHALIN 3D sample MP4
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, fix-godot-camera-story-validation ]
     paths:
       - 'godot/**'
       - '.github/workflows/render-3d.yml'
