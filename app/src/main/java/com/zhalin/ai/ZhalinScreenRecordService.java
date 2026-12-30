@@ -14,6 +14,7 @@ import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.ParcelFileDescriptor;
 import android.provider.MediaStore;
 import android.util.DisplayMetrics;
 import android.view.WindowManager;
@@ -31,7 +32,9 @@ public final class ZhalinScreenRecordService extends Service {
     private VirtualDisplay display;
     private MediaRecorder recorder;
     private Uri outputUri;
+    private ParcelFileDescriptor outputDescriptor;
     private boolean recordingStarted;
+    private boolean stopping;
 
     @Override public IBinder onBind(Intent intent) { return null; }
 
@@ -81,8 +84,7 @@ public final class ZhalinScreenRecordService extends Service {
     private void startRecorder() throws Exception {
         DisplayMetrics metrics = new DisplayMetrics();
         WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-        if (Build.VERSION.SDK_INT >= 30) getDisplay().getRealMetrics(metrics);
-        else wm.getDefaultDisplay().getRealMetrics(metrics);
+        wm.getDefaultDisplay().getRealMetrics(metrics);
         int width = Math.max(2, metrics.widthPixels & ~1);
         int height = Math.max(2, metrics.heightPixels & ~1);
         int density = metrics.densityDpi;
@@ -96,9 +98,9 @@ public final class ZhalinScreenRecordService extends Service {
         }
         outputUri = getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values);
         if (outputUri == null) throw new IOException("Tidak dapat membuat file MP4.");
-        android.os.ParcelFileDescriptor pfd = getContentResolver().openFileDescriptor(outputUri, "w");
-        if (pfd == null) throw new IOException("Tidak dapat membuka file MP4.");
-        FileDescriptor fd = pfd.getFileDescriptor();
+        outputDescriptor = getContentResolver().openFileDescriptor(outputUri, "w");
+        if (outputDescriptor == null) throw new IOException("Tidak dapat membuka file MP4.");
+        FileDescriptor fd = outputDescriptor.getFileDescriptor();
 
         recorder = Build.VERSION.SDK_INT >= 31 ? new MediaRecorder(this) : new MediaRecorder();
         recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE);
@@ -116,13 +118,16 @@ public final class ZhalinScreenRecordService extends Service {
     }
 
     private void stopRecording() {
+        if (stopping) return;
+        stopping = true;
         if (display != null) { display.release(); display = null; }
         if (recorder != null) {
             try { recorder.stop(); } catch (RuntimeException ignored) { }
             try { recorder.reset(); recorder.release(); } catch (Exception ignored) { }
             recorder = null;
         }
-        if (projection != null) { projection.stop(); projection = null; }
+        if (projection != null) { MediaProjection old = projection; projection = null; try { old.stop(); } catch (Exception ignored) { } }
+        if (outputDescriptor != null) { try { outputDescriptor.close(); } catch (IOException ignored) { } outputDescriptor = null; }
         if (outputUri != null) {
             ContentValues values = new ContentValues();
             if (Build.VERSION.SDK_INT >= 29) values.put(MediaStore.Video.Media.IS_PENDING, 0);
@@ -132,6 +137,7 @@ public final class ZhalinScreenRecordService extends Service {
         recordingStarted = false;
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
+        stopping = false;
     }
 
     @Override public void onDestroy() { stopRecording(); super.onDestroy(); }
