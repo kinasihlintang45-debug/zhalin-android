@@ -22,6 +22,9 @@ dependencies {
     // Godot 4.8 Android engine library published on Maven Central.
     implementation 'org.godotengine:godot:4.8.0.stable'
 
+    // The Godot project export preset will place its project AAR/JAR files here.
+    implementation fileTree(dir: 'libs', include: ['**/*.jar', '**/*.aar'])
+
     // Dependencies required by Godot's Android embedding API.
     implementation 'androidx.core:core-splashscreen:1.2.0'
     implementation 'androidx.fragment:fragment:1.9.1'
