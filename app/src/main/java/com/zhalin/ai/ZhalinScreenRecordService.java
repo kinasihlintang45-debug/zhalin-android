@@ -6,6 +6,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.ServiceInfo;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.media.MediaRecorder;
@@ -48,7 +49,11 @@ public final class ZhalinScreenRecordService extends Service {
         if (recordingStarted) return START_NOT_STICKY;
         if (intent == null) { stopSelf(); return START_NOT_STICKY; }
         try {
-            startForeground(41, notification());
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(41, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+            } else {
+                startForeground(41, notification());
+            }
             int resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0);
             Intent resultData = getResultData(intent);
             MediaProjectionManager manager = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
