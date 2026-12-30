@@ -74,6 +74,9 @@ func _load_sample() -> void:
 	# CI and future Android handoff can provide a fresh story payload per render.
 	# Never reuse a previous story's title, cast, or dialogue when a payload exists.
 	var story_json := OS.get_environment("ZHALIN_STORY_JSON")
+	if story_json.is_empty() and Engine.has_singleton("ZhalinStoryBridge"):
+		var bridge: Object = Engine.get_singleton("ZhalinStoryBridge")
+		story_json = str(bridge.getStoryJson())
 	if _is_movie_render() and story_json.is_empty():
 		push_error("ZHALIN_STORY_JSON is required for a render; refusing to reuse the built-in sample.")
 		get_tree().quit(2)
