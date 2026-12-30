@@ -1,4 +1,4 @@
-name: Build ZHALIN AI APK
+name: Build ZHALIN AI with embedded Godot
 
 on:
   workflow_dispatch:
@@ -16,20 +16,70 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: |
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+
+      - name: Download Godot 4.8 editor and Android export templates
+        run: |
+          mkdir -p "$RUNNER_TEMP/godot" "$HOME/.local/share/godot/export_templates/4.8.stable"
+          wget -q "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip" -O "$RUNNER_TEMP/godot-editor.zip"
+          unzip -q "$RUNNER_TEMP/godot-editor.zip" -d "$RUNNER_TEMP/godot"
+          GODOT_BIN="$(find "$RUNNER_TEMP/godot" -maxdepth 2 -type f -name 'Godot_v4.8*linux.x86_64' | head -n 1)"
+          test -n "$GODOT_BIN"
+          chmod +x "$GODOT_BIN"
+          echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
+          wget -q "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz" -O "$RUNNER_TEMP/godot-templates.tpz"
+          mkdir -p "$RUNNER_TEMP/godot-templates"
+          unzip -q "$RUNNER_TEMP/godot-templates.tpz" -d "$RUNNER_TEMP/godot-templates"
+          if [ -d "$RUNNER_TEMP/godot-templates/templates" ]; then
+            cp -R "$RUNNER_TEMP/godot-templates/templates/." "$HOME/.local/share/godot/export_templates/4.8.stable/"
+          else
+            cp -R "$RUNNER_TEMP/godot-templates/." "$HOME/.local/share/godot/export_templates/4.8.stable/"
+          fi
+          "$GODOT_BIN" --version
+
+      - name: Import Godot project
+        run: |
+          "$GODOT_BIN" --headless --editor --path godot --import --quit
+
+      - name: Export Godot Android AAR
+        run: |
+          mkdir -p app/libs
+          "$GODOT_BIN" --headless --path godot --export-release "Android AAR" ../app/libs/zhalin-godot-project.aar
+          test -s app/libs/zhalin-godot-project.aar
+          echo "Godot AAR generated: $(du -h app/libs/zhalin-godot-project.aar | cut -f1)"
+
+      - name: Verify Godot AAR is packaged as an APK dependency
+        run: |
+          unzip -l app/libs/zhalin-godot-project.aar | head -n 20
+          grep -q "app/libs" app/build.gradle || grep -q "fileTree(dir: 'libs'" app/build.gradle
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK
+
+      - name: Build debug APK with Godot AAR
         run: gradle assembleDebug
+
+      - name: Verify APK exists
+        run: test -s app/build/outputs/apk/debug/app-debug.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ZHALIN-AI-debug
+          name: ZHALIN-AI-debug-godot
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
