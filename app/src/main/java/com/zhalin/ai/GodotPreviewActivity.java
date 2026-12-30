@@ -66,6 +66,6 @@ public final class GodotPreviewActivity extends FragmentActivity implements Godo
         return godotFragment == null ? null : godotFragment.getGodot();
     }
     @Override public Set<GodotPlugin> getHostPlugins(Godot godot) {
-        return Collections.emptySet();
+        return Collections.singleton(new ZhalinStoryBridge(godot));
     }
 }
