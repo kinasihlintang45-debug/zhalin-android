@@ -58,7 +58,7 @@ jobs:
           ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
         run: |
           mkdir -p godot/build
-          /tmp/godot/Godot_v4.8-stable_linux.x86_64 --headless --path godot --export-debug "Android AAR" godot/build/ZHALIN-3D.aar
+          /tmp/godot/Godot_v4.8-stable_linux.x86_64 --headless --path godot --export-debug "Android AAR" build/ZHALIN-3D.aar
           test -s godot/build/ZHALIN-3D.aar
           file godot/build/ZHALIN-3D.aar
           unzip -l godot/build/ZHALIN-3D.aar | head -40
