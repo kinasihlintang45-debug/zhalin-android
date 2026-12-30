@@ -260,7 +260,7 @@ final class LocalVideoRenderer {
                 int scene = Math.min(2, (frame * 3) / totalFrames);
                 float maleMouth=mouthLevel(pcm,frame,ADULT_MALE), femaleMouth=mouthLevel(pcm,frame,ADULT_FEMALE);
                 float boyMouth=mouthLevel(pcm,frame,BOY), girlMouth=mouthLevel(pcm,frame,GIRL), narratorMouth=mouthLevel(pcm,frame,NARRATOR);
-                drawScene(canvas,paint,story,characters,dialogue,style,scene,frame,totalFrames,maleMouth,femaleMouth,boyMouth,girlMouth,narratorMouth);
+                drawScene(canvas,paint,story,characters,dialogue,style,scene,frame,totalFrames,pcm,maleMouth,femaleMouth,boyMouth,girlMouth,narratorMouth);
                 writeYuv(bitmap, buffer, color);
                 long pts = frame * 1000000L / FPS;
                 codec.queueInputBuffer(input, 0, buffer.position(), pts, 0);
@@ -288,7 +288,7 @@ final class LocalVideoRenderer {
     }
 
     private static void drawScene(Canvas c, Paint p, String story, String characters, String dialogue,
-                                  String style,int scene,int frame,int total,float maleMouth,float femaleMouth,float boyMouth,float girlMouth,float narratorMouth) {
+                                  String style,int scene,int frame,int total,PcmAudio pcm,float maleMouth,float femaleMouth,float boyMouth,float girlMouth,float narratorMouth) {
         float t = frame / (float) FPS;
         float phase = (frame % 20) / 20f;
         boolean anime = style.contains("Anime");
