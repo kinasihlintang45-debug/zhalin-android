@@ -21,6 +21,9 @@ var title_input: LineEdit
 
 const SHIRT_COLORS := ["#477fba", "#d77c9b", "#6b9b79", "#b58a52", "#8a79bd", "#4b9da3"]
 
+func _is_movie_render() -> bool:
+	return OS.get_environment("ZHALIN_RENDER") == "1"
+
 func _ready() -> void:
 	_create_world()
 	stage = Node3D.new()
@@ -33,7 +36,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	elapsed += delta
 	# Movie Maker renders a deterministic 18-second 3D sample, then exits cleanly.
-	if Engine.is_movie_maker_enabled() and elapsed >= 18.0:
+	if _is_movie_render() and elapsed >= 18.0:
 		get_tree().quit()
 		return
 	if dialogue_lines.is_empty() or character_roots.is_empty():
@@ -78,7 +81,7 @@ func _create_editor_ui() -> void:
 	panel.anchor_right = 0.39
 	panel.anchor_top = 0.035
 	panel.anchor_bottom = 0.70
-	panel.visible = not Engine.is_movie_maker_enabled()
+	panel.visible = not _is_movie_render()
 	layer.add_child(panel)
 	var column := VBoxContainer.new()
 	panel.add_child(column)
