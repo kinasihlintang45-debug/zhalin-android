@@ -31,7 +31,9 @@ func _ready() -> void:
 	add_child(stage)
 	_create_camera()
 	_create_editor_ui()
-	_load_sample()
+	_load_launch_inputs()
+	if not dialogue_input.text.strip_edges().is_empty():
+		_build_story()
 
 func _process(delta: float) -> void:
 	elapsed += delta
@@ -67,11 +69,25 @@ func _process(delta: float) -> void:
 			var leg: MeshInstance3D = legs[leg_index]
 			leg.rotation.z = sin(elapsed * 2.0 + float(leg_index) + float(i)) * (0.035 if not speaking else 0.07)
 
-func _load_sample() -> void:
-	title_input.text = "Sepeda, Vespa Tua, dan Makan Siang"
-	cast_input.text = "Ayah\nZhafran\nLintang"
-	dialogue_input.text = "Zhafran: Yah, ayo kita bersepeda!\nLintang: Aku ikut Ayah!\nAyah: Baik, kita berangkat bersama.\nZhafran: Lihat, Lintang! Aku bisa lebih cepat!\nLintang: Tunggu aku, Kak!"
-	_build_story()
+func _load_launch_inputs() -> void:
+	# Optional launch contract for a future Android bridge:
+	# --story <text> --cast <newline-separated names> --dialogue <newline-separated lines>
+	var args := OS.get_cmdline_user_args()
+	var i := 0
+	while i < args.size():
+		var key := args[i]
+		if i + 1 < args.size():
+			var value := args[i + 1]
+			if key == "--story":
+				title_input.text = value
+			elif key == "--cast":
+				cast_input.text = value.replace("|", "\\n")
+			elif key == "--dialogue":
+				dialogue_input.text = value.replace("|", "\\n")
+			i += 2
+		else:
+			i += 1
+
 
 func _create_editor_ui() -> void:
 	var layer := CanvasLayer.new()
@@ -170,8 +186,10 @@ func _build_story() -> void:
 		if not words.is_empty():
 			dialogue_lines.append({"speaker": speaker, "text": words})
 	if dialogue_lines.is_empty():
-		dialogue_lines.append({"speaker": names[0], "text": "Adegan 3D siap dimulai."})
-	_show_dialogue()
+		speaker_label.text = ""
+		subtitle_label.text = ""
+	else:
+		_show_dialogue()
 
 func _show_dialogue() -> void:
 	if dialogue_lines.is_empty():
