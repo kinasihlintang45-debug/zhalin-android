@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [ main ]
   push:
-    branches: [ main, fix-godot-camera-story-validation ]
+    branches: [ main, fix-godot-camera-story-validation, fix-3d-dialogue-newlines ]
     paths:
       - 'godot/**'
       - '.github/workflows/render-3d.yml'
