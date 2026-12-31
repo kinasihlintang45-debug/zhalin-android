@@ -211,6 +211,9 @@ func _build_story() -> void:
 		var color := Color(SHIRT_COLORS[i % SHIRT_COLORS.size()])
 		_create_character(names[i], Vector3(x_position, 0.0, 0.0), color, i)
 
+	story_description = title_input.text + " " + cast_input.text + " " + dialogue_input.text
+	_build_dynamic_environment()
+
 	for raw_line in dialogue_input.text.split("\n"):
 		var clean_line := raw_line.strip_edges()
 		var separator := clean_line.find(":")
