@@ -380,12 +380,21 @@ func _create_character(label: String, origin: Vector3, shirt_color: Color, index
 		var leg_node := _add_mesh(root, _capsule_mesh(0.125, 0.68), pants, Vector3(side * 0.16, 0.22, 0.0))
 		leg_node.rotation.z = side * 0.035
 		legs.append(leg_node)
+		var shoe_color := Color("#403d42") if index % 2 == 0 else Color("#8a5144")
+		_add_mesh(root, _box_mesh(Vector3(0.25, 0.13, 0.38)), _material(shoe_color), Vector3(side * 0.16, 0.045, 0.075))
 	gesture_nodes.append({"arms": arms, "legs": legs})
-	_add_sphere(root, 0.34, skin, Vector3(0.0, 1.82, 0.0))
-	_add_sphere(root, 0.355, hair, Vector3(0.0, 2.035, -0.015), Vector3(1.0, 0.62, 1.0))
-	if is_girl:
+	var face := _add_sphere(root, 0.34, skin, Vector3(0.0, 1.82, 0.0), Vector3(0.92 + float(index % 3) * 0.08, 1.0 + float((index + 1) % 3) * 0.045, 0.88))
+	var hair_scale := Vector3(1.0, 0.62, 1.0)
+	if index % 3 == 1:
+		hair_scale = Vector3(1.12, 0.48, 1.05)
+	elif index % 3 == 2:
+		hair_scale = Vector3(0.9, 0.78, 1.08)
+	_add_sphere(root, 0.355, hair, Vector3(0.0, 2.035, -0.015), hair_scale)
+	if is_girl or index % 3 == 2:
 		_add_sphere(root, 0.16, hair, Vector3(-0.30, 1.78, -0.015), Vector3(0.75, 1.35, 0.85))
 		_add_sphere(root, 0.16, hair, Vector3(0.30, 1.78, -0.015), Vector3(0.75, 1.35, 0.85))
+	if index % 3 == 1:
+		_add_sphere(root, 0.12, hair, Vector3(0.0, 2.12, -0.29), Vector3(1.0, 0.8, 1.5))
 	if is_father:
 		var ink := _material(Color("#30343b"))
 		for side in [-1.0, 1.0]:
