@@ -237,19 +237,37 @@ func _show_dialogue() -> void:
 func _create_world() -> void:
 	var world := WorldEnvironment.new()
 	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color("#a9d5ed")
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("#fff0d9")
-	environment.ambient_light_energy = 0.75
+	var sky := Sky.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color("#397eb5")
+	sky_material.sky_horizon_color = Color("#c7e5f4")
+	sky_material.ground_bottom_color = Color("#344a3b")
+	sky_material.ground_horizon_color = Color("#a9bdad")
+	sky_material.sun_angle_max = 18.0
+	sky.sky_material = sky_material
+	environment.background_mode = Environment.BG_SKY
+	environment.sky = sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	environment.ambient_light_energy = 0.9
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.tonemap_exposure = 1.05
+	environment.tonemap_white = 6.0
 	world.environment = environment
 	world_environment = world
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
-	sun.light_energy = 1.25
+	sun.light_energy = 1.45
 	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 32.0
 	add_child(sun)
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-22.0, 145.0, 0.0)
+	fill.light_color = Color("#a9cfff")
+	fill.light_energy = 0.32
+	fill.shadow_enabled = false
+	add_child(fill)
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(16.0, 10.0)
@@ -352,7 +370,11 @@ func _create_character(label: String, origin: Vector3, shirt_color: Color, index
 func _material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	material.roughness = 0.82
+	material.roughness = 0.68
+	material.metallic = 0.0
+	material.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+	material.clearcoat_enabled = true
+	material.clearcoat = 0.12
 	return material
 
 func _capsule_mesh(radius: float, height: float) -> CapsuleMesh:
