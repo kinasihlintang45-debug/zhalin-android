@@ -2,7 +2,7 @@ name: Validate ZHALIN 3D prototype
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, integrate-godot-3d ]
     paths:
       - 'godot/**'
       - '.github/workflows/godot-check.yml'
