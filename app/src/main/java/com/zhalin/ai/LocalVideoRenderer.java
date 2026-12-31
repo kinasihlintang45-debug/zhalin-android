@@ -298,7 +298,8 @@ final class LocalVideoRenderer {
         String lower = (story + " " + dialogue).toLowerCase(Locale.ROOT);
         boolean beach = lower.contains("pantai") || lower.contains("laut") || lower.contains("ombak");
         boolean school = lower.contains("sekolah") || lower.contains("kelas") || lower.contains("belajar");
-        boolean forest = lower.contains("hutan") || lower.contains("pohon") || lower.contains("kebun");
+        boolean vespaStory = lower.contains("vespa") || lower.contains("skuter");
+        boolean forest = lower.contains("hutan") || lower.contains("pohon") || lower.contains("kebun") || vespaStory;
         boolean city = lower.contains("kota") || lower.contains("jalan raya") || lower.contains("gedung");
         boolean space = lower.contains("luar angkasa") || lower.contains("planet") || lower.contains("roket");
         // Scene background now follows the submitted story instead of always drawing the same house.
@@ -334,8 +335,12 @@ final class LocalVideoRenderer {
             p.setColor(0xffa9d8e8); c.drawRect(438,166,470,196,p);
             p.setColor(0xff78a96e); c.drawRect(0,255,WIDTH,HEIGHT,p);
         }
-        boolean bicycleStory = lower.contains("sepeda") || lower.contains("vespa") || lower.contains("skuter");
-        if (!bicycleStory) {
+        boolean bicycleStory = lower.contains("sepeda") || vespaStory;
+        if (vespaStory) {
+            float vx = -90 + Math.min(1f, frame/(float)Math.max(1,total))*820;
+            drawVespa(c,p,vx,246,phase);
+            drawPerson(c,p,vx+5,188,0xff4b4b55,0xffffd0a0,phase,maleMouth);
+        } else if (!bicycleStory) {
             // Generic animated characters for other prompts.
             float x = 105 + (float)Math.sin(t*1.3)*28;
             drawPerson(c,p,x,220,0xff356b9a,0xffffd0a0,phase,maleMouth);
