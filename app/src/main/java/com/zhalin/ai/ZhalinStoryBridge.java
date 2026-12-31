@@ -19,13 +19,18 @@ public final class ZhalinStoryBridge extends GodotPlugin {
         try {
             Intent intent = getActivity().getIntent();
             String title = value(intent, "zhalin_title", "Cerita ZHALIN");
+            String prompt = value(intent, "zhalin_prompt", title);
+            String style = value(intent, "zhalin_style", "Animasi 3D");
+            int duration = intent == null ? 30 : intent.getIntExtra("zhalin_duration", 30);
             String castText = value(intent, "zhalin_cast", "");
             String dialogueText = value(intent, "zhalin_dialogue", "");
             JSONArray cast = lines(castText);
             JSONArray dialogue = lines(dialogueText);
             JSONObject story = new JSONObject();
             story.put("title", title);
-            story.put("description", title);
+            story.put("description", prompt);
+            story.put("style", style);
+            story.put("duration_seconds", duration);
             story.put("cast", cast);
             story.put("dialogue", dialogue);
             return story.toString();

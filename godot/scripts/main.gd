@@ -21,6 +21,7 @@ var title_input: LineEdit
 var world_environment: WorldEnvironment
 var ground_node: MeshInstance3D
 var story_description := ""
+var environment_nodes: Array[Dictionary] = []
 
 const SHIRT_COLORS := ["#477fba", "#d77c9b", "#6b9b79", "#b58a52", "#8a79bd", "#4b9da3"]
 
@@ -42,6 +43,7 @@ func _process(delta: float) -> void:
 	if _is_movie_render() and elapsed >= 18.0:
 		get_tree().quit()
 		return
+	_animate_environment(delta)
 	if dialogue_lines.is_empty() or character_roots.is_empty():
 		return
 	dialogue_elapsed += delta
@@ -209,6 +211,9 @@ func _build_story() -> void:
 		var color := Color(SHIRT_COLORS[i % SHIRT_COLORS.size()])
 		_create_character(names[i], Vector3(x_position, 0.0, 0.0), color, i)
 
+	story_description = title_input.text + " " + cast_input.text + " " + dialogue_input.text
+	_build_dynamic_environment()
+
 	for raw_line in dialogue_input.text.split("\n"):
 		var clean_line := raw_line.strip_edges()
 		var separator := clean_line.find(":")
@@ -232,19 +237,37 @@ func _show_dialogue() -> void:
 func _create_world() -> void:
 	var world := WorldEnvironment.new()
 	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color("#a9d5ed")
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("#fff0d9")
-	environment.ambient_light_energy = 0.75
+	var sky := Sky.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color("#397eb5")
+	sky_material.sky_horizon_color = Color("#c7e5f4")
+	sky_material.ground_bottom_color = Color("#344a3b")
+	sky_material.ground_horizon_color = Color("#a9bdad")
+	sky_material.sun_angle_max = 18.0
+	sky.sky_material = sky_material
+	environment.background_mode = Environment.BG_SKY
+	environment.sky = sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	environment.ambient_light_energy = 0.9
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.tonemap_exposure = 1.05
+	environment.tonemap_white = 6.0
 	world.environment = environment
 	world_environment = world
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
-	sun.light_energy = 1.25
+	sun.light_energy = 1.45
 	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 32.0
 	add_child(sun)
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-22.0, 145.0, 0.0)
+	fill.light_color = Color("#a9cfff")
+	fill.light_energy = 0.32
+	fill.shadow_enabled = false
+	add_child(fill)
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(16.0, 10.0)
@@ -347,7 +370,11 @@ func _create_character(label: String, origin: Vector3, shirt_color: Color, index
 func _material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	material.roughness = 0.82
+	material.roughness = 0.68
+	material.metallic = 0.0
+	material.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+	material.clearcoat_enabled = true
+	material.clearcoat = 0.12
 	return material
 
 func _capsule_mesh(radius: float, height: float) -> CapsuleMesh:
@@ -378,3 +405,123 @@ func _add_mesh(parent: Node3D, mesh: Mesh, material: Material, position: Vector3
 	instance.scale = scale
 	parent.add_child(instance)
 	return instance
+
+
+func _build_dynamic_environment() -> void:
+	# Rebuild every prop from the current script description so scenes do not
+	# inherit scenery from a previous project.
+	for item in environment_nodes:
+		var node: Node3D = item["node"]
+		if is_instance_valid(node):
+			node.queue_free()
+	environment_nodes.clear()
+	var text := (story_description + " " + title_input.text + " " + prompt_text()).to_lower()
+	if text.contains("pantai") or text.contains("laut") or text.contains("ombak") or text.contains("pulau"):
+		_add_beach_environment()
+	elif text.contains("hutan") or text.contains("rimba") or text.contains("kebun") or text.contains("pohon"):
+		_add_forest_environment()
+	elif text.contains("kota") or text.contains("gedung") or text.contains("jalan") or text.contains("sekolah"):
+		_add_city_environment()
+	elif text.contains("salju") or text.contains("gunung") or text.contains("dingin"):
+		_add_mountain_environment()
+	elif text.contains("sawah") or text.contains("desa") or text.contains("ladang") or text.contains("rumah"):
+		_add_village_environment()
+	else:
+		_add_generic_environment()
+
+func prompt_text() -> String:
+	return story_description
+
+func _add_environment_mesh(mesh: Mesh, material: Material, position: Vector3, scale: Vector3 = Vector3.ONE, animated: bool = false) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.material_override = material
+	instance.position = position
+	instance.scale = scale
+	stage.add_child(instance)
+	environment_nodes.append({"node": instance, "base": position, "animated": animated})
+	return instance
+
+func _add_environment_box(size: Vector3, color: Color, position: Vector3, animated: bool = false) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	return _add_environment_mesh(mesh, _material(color), position, Vector3.ONE, animated)
+
+func _add_environment_sphere(radius: float, color: Color, position: Vector3, scale: Vector3 = Vector3.ONE, animated: bool = false) -> MeshInstance3D:
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	return _add_environment_mesh(mesh, _material(color), position, scale, animated)
+
+func _add_environment_cylinder(radius: float, height: float, color: Color, position: Vector3) -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	return _add_environment_mesh(mesh, _material(color), position)
+
+func _add_beach_environment() -> void:
+	_add_environment_box(Vector3(16.0, 0.12, 10.0), Color("#d9c18e"), Vector3(0, -0.12, -1.0))
+	_add_environment_box(Vector3(16.0, 0.16, 2.4), Color("#278fc0"), Vector3(0, -0.08, -5.2), true)
+	_add_environment_sphere(0.7, Color("#f5d66d"), Vector3(5.0, 4.0, -4.0), Vector3(1.0, 1.0, 0.25))
+	for i in range(5):
+		var x := -5.0 + float(i) * 2.5
+		_add_environment_sphere(0.42, Color("#f1f4f2"), Vector3(x, 0.02, -4.2), Vector3(1.8, 0.12, 0.55), true)
+	_add_environment_cylinder(0.16, 1.7, Color("#8d5937"), Vector3(5.2, 0.8, -2.8))
+	_add_environment_sphere(0.95, Color("#3c995b"), Vector3(5.2, 1.75, -2.8), Vector3(1.2, 0.85, 1.0))
+
+func _add_tree(position: Vector3, size: float = 1.0) -> void:
+	_add_environment_cylinder(0.13 * size, 1.3 * size, Color("#765039"), position + Vector3(0, 0.65 * size, 0))
+	_add_environment_sphere(0.72 * size, Color("#3f8750"), position + Vector3(0, 1.55 * size, 0), Vector3(1.0, 1.2, 1.0), true)
+
+func _add_forest_environment() -> void:
+	_add_environment_box(Vector3(16.0, 0.12, 10.0), Color("#527b4d"), Vector3(0, -0.12, -1.0))
+	for i in range(9):
+		var x := -6.0 + float(i) * 1.5
+		var z := -3.2 if i % 2 == 0 else -5.0
+		_add_tree(Vector3(x, 0.0, z), 0.8 + float(i % 3) * 0.12)
+	_add_environment_sphere(0.45, Color("#d7a84e"), Vector3(-4.2, 0.42, -1.8), Vector3(1.0, 0.35, 1.0))
+
+func _add_city_environment() -> void:
+	_add_environment_box(Vector3(16.0, 0.12, 10.0), Color("#747d86"), Vector3(0, -0.12, -1.0))
+	for i in range(7):
+		var x := -6.0 + float(i) * 2.0
+		var h := 2.2 + float((i * 3) % 4) * 0.55
+		_add_environment_box(Vector3(1.25, h, 0.8), Color("#7c91a5") if i % 2 == 0 else Color("#ad9d8a"), Vector3(x, h / 2.0, -5.0))
+		for floor_index in range(2):
+			_add_environment_box(Vector3(0.18, 0.22, 0.04), Color("#f4d88a"), Vector3(x - 0.25 + float(floor_index) * 0.5, 1.0 + float(floor_index) * 0.65, -4.55))
+
+func _add_mountain_environment() -> void:
+	_add_environment_box(Vector3(16.0, 0.12, 10.0), Color("#d7e2e9"), Vector3(0, -0.12, -1.0))
+	for i in range(4):
+		var peak := _add_environment_sphere(1.5 + float(i % 2) * 0.5, Color("#a9c2d2"), Vector3(-5.0 + float(i) * 3.2, 1.1, -5.5), Vector3(1.7, 1.8, 0.55))
+		peak.rotation.z = 0.15
+		_add_environment_sphere(0.85, Color("#f2f6f8"), Vector3(-5.0 + float(i) * 3.2, 2.35, -5.2), Vector3(1.8, 0.5, 0.6))
+
+func _add_village_environment() -> void:
+	_add_environment_box(Vector3(16.0, 0.12, 10.0), Color("#79a866"), Vector3(0, -0.12, -1.0))
+	for i in range(8):
+		var x := -6.0 + float(i) * 1.7
+		_add_environment_box(Vector3(0.12, 0.45, 7.0), Color("#c9a66b"), Vector3(x, 0.08, -4.5))
+	_add_environment_box(Vector3(2.2, 1.55, 1.6), Color("#e6c99b"), Vector3(5.0, 0.78, -4.0))
+	var roof := _add_environment_mesh(_box_mesh(Vector3(2.7, 0.18, 2.0)), _material(Color("#985b42")), Vector3(5.0, 1.65, -4.0))
+	roof.rotation.z = -0.12
+	_add_tree(Vector3(-5.2, 0.0, -3.5), 0.9)
+
+func _add_generic_environment() -> void:
+	_add_environment_box(Vector3(16.0, 0.12, 10.0), Color("#8fbd82"), Vector3(0, -0.12, -1.0))
+	_add_tree(Vector3(-5.0, 0.0, -4.0), 0.9)
+	_add_tree(Vector3(5.0, 0.0, -4.5), 0.75)
+	_add_environment_box(Vector3(2.0, 1.4, 1.5), Color("#d8b88d"), Vector3(4.0, 0.7, -4.0))
+
+func _animate_environment(delta: float) -> void:
+	for i in range(environment_nodes.size()):
+		var item: Dictionary = environment_nodes[i]
+		var node: Node3D = item["node"]
+		if not is_instance_valid(node) or not bool(item["animated"]):
+			continue
+		var base: Vector3 = item["base"]
+		if node.position.z < -4.0:
+			node.position.y = base.y + sin(elapsed * 2.2 + float(i)) * 0.045
+		else:
+			node.rotation.z = sin(elapsed * 1.4 + float(i)) * 0.025

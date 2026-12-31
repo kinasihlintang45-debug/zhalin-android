@@ -134,6 +134,9 @@ public class MainActivity extends Activity {
         preview3d.setOnClickListener(v->{
             Intent preview=new Intent(this,GodotPreviewActivity.class);
             preview.putExtra("zhalin_title",projectName.getText().toString());
+            preview.putExtra("zhalin_prompt",prompt.getText().toString());
+            preview.putExtra("zhalin_style",style.getSelectedItem().toString());
+            preview.putExtra("zhalin_duration",durationSeconds());
             preview.putExtra("zhalin_cast",characters.getText().toString());
             preview.putExtra("zhalin_dialogue",dialogue.getText().toString());
             startActivity(preview);

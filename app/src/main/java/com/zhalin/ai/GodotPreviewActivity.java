@@ -42,9 +42,15 @@ public final class GodotPreviewActivity extends FragmentActivity implements Godo
 
         android.content.Intent intent = getIntent();
         String title = intent.getStringExtra("zhalin_title");
+        String prompt = intent.getStringExtra("zhalin_prompt");
+        String style = intent.getStringExtra("zhalin_style");
+        int duration = intent.getIntExtra("zhalin_duration", 30);
         String cast = intent.getStringExtra("zhalin_cast");
         String dialogue = intent.getStringExtra("zhalin_dialogue");
         if (title != null) getPreferences(MODE_PRIVATE).edit().putString("story_title", title).apply();
+        if (prompt != null) getPreferences(MODE_PRIVATE).edit().putString("story_prompt", prompt).apply();
+        if (style != null) getPreferences(MODE_PRIVATE).edit().putString("story_style", style).apply();
+        getPreferences(MODE_PRIVATE).edit().putInt("story_duration", duration).apply();
         if (cast != null) getPreferences(MODE_PRIVATE).edit().putString("story_cast", cast).apply();
         if (dialogue != null) getPreferences(MODE_PRIVATE).edit().putString("story_dialogue", dialogue).apply();
 
