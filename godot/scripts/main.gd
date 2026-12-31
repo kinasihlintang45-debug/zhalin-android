@@ -111,6 +111,7 @@ func _load_sample() -> void:
 			dialogue_input.text = "\n".join(dialogue_lines_input)
 			_apply_story_environment()
 			_build_story()
+			_build_story_environment()
 			return
 		push_error("ZHALIN_STORY_JSON is invalid; refusing to render the built-in sample.")
 		get_tree().quit(2)
@@ -121,6 +122,7 @@ func _load_sample() -> void:
 	cast_input.text = "Ayah\nZhafran\nLintang"
 	dialogue_input.text = "Zhafran: Yah, ayo kita bersepeda!\nLintang: Aku ikut Ayah!\nAyah: Baik, kita berangkat bersama.\nZhafran: Lihat, Lintang! Aku bisa lebih cepat!\nLintang: Tunggu aku, Kak!"
 	_build_story()
+	_build_story_environment()
 
 func _create_editor_ui() -> void:
 	var layer := CanvasLayer.new()
@@ -278,6 +280,66 @@ func _apply_story_environment() -> void:
 		world_environment.environment.background_color = sky
 	if ground_node != null:
 		ground_node.material_override = _material(ground)
+
+
+func _build_story_environment() -> void:
+	# Procedural 3D set dressing changes with each story description.
+	# A stable story hash makes the same input reproducible while different
+	# stories receive different prop layouts and variations.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = abs(story_description.hash())
+	var words := story_description.to_lower()
+	var forest := words.contains("hutan") or words.contains("rimba") or words.contains("kebun")
+	var beach := words.contains("pantai") or words.contains("laut") or words.contains("ombak")
+	var city := words.contains("kota") or words.contains("gedung") or words.contains("jalan")
+	var winter := words.contains("salju") or words.contains("gunung") or words.contains("dingin")
+	var night := words.contains("malam") or words.contains("bintang") or words.contains("bulan")
+	if forest:
+		for i in range(9):
+			var x := rng.randf_range(-6.0, 6.0)
+			var z := rng.randf_range(-3.5, -1.5)
+			var trunk_height := rng.randf_range(1.0, 1.8)
+			_add_capsule(stage, 0.13, trunk_height, _material(Color("#765039")), Vector3(x, trunk_height * 0.5, z))
+			var canopy := _add_sphere(stage, rng.randf_range(0.55, 0.9), _material(Color("#2f7545") if i % 2 == 0 else Color("#4a8a4e")), Vector3(x, trunk_height + 0.55, z))
+			canopy.scale = Vector3(1.0, 1.15, 1.0)
+	elif beach:
+		for i in range(5):
+			var wave := _add_mesh(stage, _box_mesh(Vector3(2.0, 0.035, 0.12)), _material(Color("#b5e5ef")), Vector3(rng.randf_range(-4.5, 4.5), 0.025, rng.randf_range(-3.7, -2.0)))
+			wave.rotation.y = rng.randf_range(-0.12, 0.12)
+		for i in range(4):
+			var palm_x := -5.0 + float(i) * 3.2
+			_add_capsule(stage, 0.11, 1.9, _material(Color("#806044")), Vector3(palm_x, 0.95, -3.2))
+			for leaf in range(5):
+				var angle := float(leaf) * TAU / 5.0
+				var frond := _add_capsule(stage, 0.055, 1.1, _material(Color("#38834d")), Vector3(palm_x + cos(angle) * 0.42, 1.95, -3.2 + sin(angle) * 0.42))
+				frond.rotation.z = cos(angle) * 0.8
+	elif city:
+		for i in range(7):
+			var x := -5.5 + float(i) * 1.8
+			var h := rng.randf_range(1.8, 4.0)
+			var building := _add_mesh(stage, _box_mesh(Vector3(1.25, h, 0.8)), _material(Color("#8999aa") if i % 2 == 0 else Color("#b6a18c")), Vector3(x, h * 0.5, -4.0))
+			for floor_index in range(int(h / 0.55)):
+				_add_mesh(building, _box_mesh(Vector3(0.15, 0.18, 0.025)), _material(Color("#e9d68d")), Vector3(-0.35, -h * 0.35 + float(floor_index) * 0.5, 0.42))
+	elif winter:
+		for i in range(5):
+			var x := -5.0 + float(i) * 2.5
+			var mountain := _add_mesh(stage, CylinderMesh.new(), _material(Color("#e5edf2")), Vector3(x, 1.0, -4.2))
+			mountain.scale = Vector3(1.5, 2.0 + rng.randf(), 1.2)
+	else:
+		# A different village/park layout is used for stories without a
+		# recognized location keyword; the seed varies the house placement.
+		var house_x := rng.randf_range(-2.2, 2.2)
+		var house := _add_mesh(stage, _box_mesh(Vector3(2.1, 1.45, 1.35)), _material(Color("#e2c9a7")), Vector3(house_x, 0.73, -3.4))
+		_add_mesh(house, _box_mesh(Vector3(2.35, 0.35, 1.55)), _material(Color("#914f43")), Vector3(0.0, 0.88, 0.0))
+		_add_mesh(house, _box_mesh(Vector3(0.45, 0.75, 0.08)), _material(Color("#684b39")), Vector3(0.0, -0.35, 0.72))
+		for i in range(4):
+			var x := rng.randf_range(-6.0, 6.0)
+			_add_capsule(stage, 0.09, 1.1, _material(Color("#765039")), Vector3(x, 0.55, -4.0))
+			_add_sphere(stage, 0.55, _material(Color("#4b8951")), Vector3(x, 1.35, -4.0))
+	if night:
+		for i in range(24):
+			var star := _add_sphere(stage, 0.035, _material(Color("#fff1b8")), Vector3(rng.randf_range(-7.0, 7.0), rng.randf_range(3.0, 6.0), -5.0))
+			star.scale = Vector3.ONE * rng.randf_range(0.6, 1.6)
 
 func _create_camera() -> void:
 	var camera := Camera3D.new()
