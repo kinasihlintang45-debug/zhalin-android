@@ -1,3 +1,4 @@
+# Android AAR integration validation: this project is exported and packaged into app/libs by CI.
 extends Node3D
 
 # ZHALIN 3D Story Studio prototype.
