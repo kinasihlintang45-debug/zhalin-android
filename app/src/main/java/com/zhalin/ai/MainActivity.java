@@ -56,6 +56,7 @@ public class MainActivity extends FragmentActivity implements GodotHost {
     private Button renderButton;
     private SurfaceView godotSurface;
     private boolean godotReady = false;
+    private boolean godotSurfaceCallbackRegistered = false;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private MediaRecorder voiceRecorder;
     private String activeVoiceProfile = "";
@@ -232,18 +233,50 @@ public class MainActivity extends FragmentActivity implements GodotHost {
     }
 
     private void locateGodotSurface(int attempt) {
-        if (godotFragment == null || godotFragment.getView() == null) return;
-        godotSurface = findSurfaceView(godotFragment.getView());
-        if (godotSurface != null && godotSurface.getHolder().getSurface() != null
-                && godotSurface.getHolder().getSurface().isValid()) {
-            renderButton.setText("RENDER VIDEO 3D");
-            renderButton.setEnabled(true);
-            status.setText("Renderer 3D siap. Video MP4 akan direkam langsung dari tampilan Godot.");
-        } else if (attempt < 20) {
-            new android.os.Handler(getMainLooper()).postDelayed(() -> locateGodotSurface(attempt + 1), 500);
-        } else {
-            status.setText("Permukaan video Godot tidak ditemukan. Render belum dapat dimulai.");
+        if (godotFragment == null || godotFragment.getView() == null) {
+            if (attempt < 60) new android.os.Handler(getMainLooper()).postDelayed(() -> locateGodotSurface(attempt + 1), 500);
+            else if (status != null) status.setText("Tampilan Godot belum tersedia. Buka kembali pratinjau 3D.");
+            return;
         }
+        SurfaceView found = findSurfaceView(godotFragment.getView());
+        if (found != null && found != godotSurface) {
+            godotSurface = found;
+            godotSurfaceCallbackRegistered = false;
+        }
+        if (godotSurface != null && !godotSurfaceCallbackRegistered) {
+            godotSurface.getHolder().addCallback(new android.view.SurfaceHolder.Callback() {
+                @Override public void surfaceCreated(android.view.SurfaceHolder holder) { runOnUiThread(() -> updateGodotRenderAvailability()); }
+                @Override public void surfaceChanged(android.view.SurfaceHolder holder, int format, int width, int height) { runOnUiThread(() -> updateGodotRenderAvailability()); }
+                @Override public void surfaceDestroyed(android.view.SurfaceHolder holder) {
+                    runOnUiThread(() -> {
+                        if (renderButton != null) {
+                            renderButton.setEnabled(false);
+                            renderButton.setText("MENUNGGU RENDERER 3D");
+                        }
+                        if (status != null) status.setText("Permukaan Godot ditutup. Render dinonaktifkan sementara.");
+                    });
+                }
+            });
+            godotSurfaceCallbackRegistered = true;
+        }
+        if (updateGodotRenderAvailability()) return;
+        if (attempt < 60) {
+            new android.os.Handler(getMainLooper()).postDelayed(() -> locateGodotSurface(attempt + 1), 500);
+        } else if (status != null) {
+            status.setText("Permukaan video Godot belum siap. Render tetap dinonaktifkan demi mencegah MP4 kosong.");
+        }
+    }
+
+    private boolean updateGodotRenderAvailability() {
+        boolean ready = godotReady && godotSurface != null
+                && godotSurface.getHolder().getSurface() != null
+                && godotSurface.getHolder().getSurface().isValid();
+        if (renderButton != null) {
+            renderButton.setEnabled(ready);
+            renderButton.setText(ready ? "RENDER VIDEO 3D" : "MENUNGGU RENDERER 3D");
+        }
+        if (ready && status != null) status.setText("Renderer 3D siap. Video MP4 akan direkam langsung dari tampilan Godot.");
+        return ready;
     }
 
     private SurfaceView findSurfaceView(View view) {
@@ -288,7 +321,7 @@ public class MainActivity extends FragmentActivity implements GodotHost {
                 if(file.exists()) file.delete();
             }
             renderButton.setText("RENDER VIDEO 3D");
-            renderButton.setEnabled(godotReady && godotSurface!=null);
+            updateGodotRenderAvailability();
         });
     }
 
