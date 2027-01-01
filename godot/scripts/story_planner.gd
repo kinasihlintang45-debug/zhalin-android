@@ -4,7 +4,8 @@ extends RefCounted
 # Deterministic, offline story-to-scene planner. Every plan is tied to the
 # exact source text so stale scene plans can be rejected by the caller.
 const LOCATION_RULES := {
-	"forest": ["hutan", "pepohonan", "rimba", "forest"],
+	"forest": ["hutan", "rimba", "forest"],
+	"garden": ["taman", "kebun", "garden", "park"],
 	"beach": ["pantai", "laut", "ombak", "pasir", "beach"],
 	"village": ["desa", "kampung", "sawah", "ladang"],
 	"city": ["kota", "jalan raya", "gedung", "apartemen"],
