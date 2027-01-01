@@ -321,10 +321,10 @@ func _create_world() -> void:
 func _create_camera() -> void:
 	var camera := Camera3D.new()
 	camera.position = Vector3(0.0, 3.1, 9.8)
-	camera.look_at(Vector3(0.0, 1.25, 0.0), Vector3.UP)
 	camera.current = true
 	camera.fov = 48.0
 	add_child(camera)
+	camera.look_at(Vector3(0.0, 1.25, 0.0), Vector3.UP)
 
 func _create_character(label: String, origin: Vector3, shirt_color: Color, index: int) -> void:
 	var root := Node3D.new()
