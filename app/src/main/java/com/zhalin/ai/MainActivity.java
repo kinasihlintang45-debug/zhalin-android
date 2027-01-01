@@ -377,26 +377,7 @@ public class MainActivity extends FragmentActivity implements GodotHost {
         });
     }
 
-    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
-        super.onActivityResult(requestCode,resultCode,data);
-        if(requestCode==EXPORT_VIDEO_REQUEST) {
-            if(resultCode==RESULT_OK&&data!=null&&data.getData()!=null) copyVideoToUri(data.getData());
-            else toast("Penyimpanan video dibatalkan.");
-            return;
-        }
-        if(requestCode==PHOTO_REQUEST && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
-            Uri u=data.getData();
-            try { getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch(Exception ignored) {}
-            getSharedPreferences(PREFS,MODE_PRIVATE).edit().putString(photoKey(pendingPhotoCharacter),u.toString()).apply();
-            toast("Foto referensi "+pendingPhotoCharacter+" tersimpan privat di HP. Foto menjadi panduan visual; kemiripan wajah belum dijamin."); return;
-        }
-        if(requestCode==DEVICE_AUTH_REQUEST) {
-            if(resultCode==RESULT_OK) showMainUi();
-            else { Toast.makeText(this,"Akses ZHALIN ditolak.",Toast.LENGTH_SHORT).show(); finish(); }
-        }
-    }
-
-    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+        private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
 
     private File voiceFile(String profile) {
         File dir = new File(getFilesDir(), "character_voices");
