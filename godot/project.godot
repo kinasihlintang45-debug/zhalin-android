@@ -6,9 +6,12 @@ config/name="ZHALIN AI 3D Prototype"
 run/main_scene="res://scenes/main.tscn"
 
 [display]
-window/size/viewport_width=960
-window/size/viewport_height=540
+window/size/viewport_width=720
+window/size/viewport_height=405
 window/stretch/mode="canvas_items"
+
+[application]
+run/max_fps=30
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
