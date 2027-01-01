@@ -80,8 +80,8 @@ func _process(delta: float) -> void:
 			leg.rotation.z = sin(elapsed * 2.0 + float(leg_index) + float(i)) * (0.035 if not speaking else 0.07)
 
 func _load_launch_inputs() -> void:
-	# Optional launch contract for a future Android bridge:
-	# --story <text> --cast <newline-separated names> --dialogue <newline-separated lines>
+	# Android GodotHost contract supplied by MainActivity:
+	# --title <name> --story <text> --cast <newline-separated names> --dialogue <lines>
 	var args := OS.get_cmdline_user_args()
 	var i := 0
 	while i < args.size():
