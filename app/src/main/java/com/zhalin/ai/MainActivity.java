@@ -369,7 +369,8 @@ public class MainActivity extends FragmentActivity implements GodotHost {
                 while((count=in.read(buffer))!=-1) { out.write(buffer,0,count); total+=count; }
                 out.flush();
                 if(total<1024) throw new IOException("File video hasil salinan kosong atau tidak lengkap.");
-                runOnUiThread(() -> { status.setText("Video berhasil disalin ke lokasi pilihan. Ukuran "+(total/1024)+" KB."); toast("Video ZHALIN berhasil disimpan."); });
+                final long copiedBytes=total;
+                runOnUiThread(() -> { status.setText("Video berhasil disalin ke lokasi pilihan. Ukuran "+(copiedBytes/1024)+" KB."); toast("Video ZHALIN berhasil disimpan."); });
             } catch(Exception ex) {
                 runOnUiThread(() -> { status.setText("Gagal menyalin video: "+ex.getMessage()); toast("Penyimpanan video gagal."); });
             }
