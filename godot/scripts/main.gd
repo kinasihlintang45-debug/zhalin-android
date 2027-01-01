@@ -105,53 +105,117 @@ func _create_editor_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	var panel := PanelContainer.new()
-	panel.anchor_left = 0.025
-	panel.anchor_right = 0.39
-	panel.anchor_top = 0.035
-	panel.anchor_bottom = 0.70
+	panel.anchor_left = 0.02
+	panel.anchor_right = 0.46
+	panel.anchor_top = 0.025
+	panel.anchor_bottom = 0.975
+	panel.offset_left = 0
+	panel.offset_right = 0
+	panel.offset_top = 0
+	panel.offset_bottom = 0
 	panel.visible = not _is_movie_render()
 	layer.add_child(panel)
-	var column := VBoxContainer.new()
-	panel.add_child(column)
+
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 8)
+	panel.add_child(outer)
+
 	var heading := Label.new()
 	heading.text = "ZHALIN AI • STUDIO 3D"
 	heading.add_theme_font_size_override("font_size", 20)
-	column.add_child(heading)
+	outer.add_child(heading)
+
+	# Keep the editor fields scrollable so the action buttons remain visible
+	# on short Android screens instead of being clipped below the panel.
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(scroll)
+
+	var fields := VBoxContainer.new()
+	fields.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fields.add_theme_constant_override("separation", 5)
+	scroll.add_child(fields)
+
 	title_input = LineEdit.new()
 	title_input.placeholder_text = "Judul cerita"
-	column.add_child(title_input)
+	fields.add_child(title_input)
+
+	var story_header := HBoxContainer.new()
+	fields.add_child(story_header)
 	var story_caption := Label.new()
-	story_caption.text = "Naskah cerita lengkap (adegan mengikuti teks ini)"
-	column.add_child(story_caption)
+	story_caption.text = "Naskah cerita lengkap"
+	story_caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	story_header.add_child(story_caption)
+	var paste_story := Button.new()
+	paste_story.text = "TEMPEL"
+	paste_story.pressed.connect(_paste_clipboard_to_story)
+	story_header.add_child(paste_story)
+
 	story_input = TextEdit.new()
-	story_input.custom_minimum_size = Vector2(0, 130)
-	story_input.placeholder_text = "Tulis alur cerita lengkap, urutan kejadian, lokasi, dan akhir cerita..."
-	column.add_child(story_input)
+	story_input.custom_minimum_size = Vector2(0, 145)
+	story_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	story_input.placeholder_text = "Tempel atau tulis seluruh prompt/naskah di sini. Adegan dibuat dari isi teks."
+	story_input.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	fields.add_child(story_input)
+
+	var cast_header := HBoxContainer.new()
+	fields.add_child(cast_header)
 	var cast_label := Label.new()
 	cast_label.text = "Tokoh (satu nama per baris)"
-	column.add_child(cast_label)
+	cast_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cast_header.add_child(cast_label)
+	var paste_cast := Button.new()
+	paste_cast.text = "TEMPEL"
+	paste_cast.pressed.connect(_paste_clipboard_to_cast)
+	cast_header.add_child(paste_cast)
+
 	cast_input = TextEdit.new()
-	cast_input.custom_minimum_size = Vector2(0, 90)
+	cast_input.custom_minimum_size = Vector2(0, 75)
+	cast_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cast_input.placeholder_text = "Nama tokoh 1\nNama tokoh 2"
-	column.add_child(cast_input)
+	cast_input.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	fields.add_child(cast_input)
+
+	var dialogue_header := HBoxContainer.new()
+	fields.add_child(dialogue_header)
 	var dialogue_caption := Label.new()
 	dialogue_caption.text = "Dialog (Nama: kalimat)"
-	column.add_child(dialogue_caption)
+	dialogue_caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dialogue_header.add_child(dialogue_caption)
+	var paste_dialogue := Button.new()
+	paste_dialogue.text = "TEMPEL"
+	paste_dialogue.pressed.connect(_paste_clipboard_to_dialogue)
+	dialogue_header.add_child(paste_dialogue)
+
 	dialogue_input = TextEdit.new()
-	dialogue_input.custom_minimum_size = Vector2(0, 150)
-	dialogue_input.placeholder_text = "Tokoh: dialog..."
-	column.add_child(dialogue_input)
+	dialogue_input.custom_minimum_size = Vector2(0, 105)
+	dialogue_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dialogue_input.placeholder_text = "Rudi: Indah sekali taman ini!"
+	dialogue_input.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	fields.add_child(dialogue_input)
+
+	var action_row := HBoxContainer.new()
+	outer.add_child(action_row)
+	var paste_all := Button.new()
+	paste_all.text = "TEMPEL PROMPT"
+	paste_all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	paste_all.pressed.connect(_paste_clipboard_to_story)
+	action_row.add_child(paste_all)
 	var build_button := Button.new()
-	build_button.text = "BUAT / PERBARUI ADEGAN 3D"
+	build_button.text = "BUAT ADEGAN 3D"
+	build_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	build_button.pressed.connect(_build_story)
-	column.add_child(build_button)
+	action_row.add_child(build_button)
+
 	var hint := Label.new()
-	hint.text = "Pratinjau 3D real-time • dialog bergantian"
+	hint.text = "Tempel prompt ke Naskah, lalu tekan BUAT ADEGAN 3D. Pratinjau real-time."
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(hint)
+	outer.add_child(hint)
 
 	var subtitle_panel := PanelContainer.new()
-	subtitle_panel.anchor_left = 0.42
+	subtitle_panel.anchor_left = 0.49
 	subtitle_panel.anchor_right = 0.98
 	subtitle_panel.anchor_top = 0.80
 	subtitle_panel.anchor_bottom = 0.97
@@ -168,6 +232,36 @@ func _create_editor_ui() -> void:
 	subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	subtitle_label.add_theme_font_size_override("font_size", 18)
 	subtitle_column.add_child(subtitle_label)
+
+
+func _paste_clipboard_to_story() -> void:
+	var pasted := DisplayServer.clipboard_get()
+	if pasted.strip_edges().is_empty():
+		story_input.grab_focus()
+		return
+	story_input.text = pasted
+	story_input.grab_focus()
+	story_input.set_caret_line(story_input.get_line_count() - 1)
+
+
+func _paste_clipboard_to_cast() -> void:
+	var pasted := DisplayServer.clipboard_get()
+	if pasted.strip_edges().is_empty():
+		cast_input.grab_focus()
+		return
+	cast_input.text = pasted
+	cast_input.grab_focus()
+	cast_input.set_caret_line(cast_input.get_line_count() - 1)
+
+
+func _paste_clipboard_to_dialogue() -> void:
+	var pasted := DisplayServer.clipboard_get()
+	if pasted.strip_edges().is_empty():
+		dialogue_input.grab_focus()
+		return
+	dialogue_input.text = pasted
+	dialogue_input.grab_focus()
+	dialogue_input.set_caret_line(dialogue_input.get_line_count() - 1)
 
 func _build_story() -> void:
 	for child in stage.get_children():
