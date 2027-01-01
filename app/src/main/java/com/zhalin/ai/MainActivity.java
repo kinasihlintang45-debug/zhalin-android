@@ -55,6 +55,9 @@ public class MainActivity extends FragmentActivity implements GodotHost {
     private TextView result, status;
     private Button renderButton;
     private SurfaceView godotSurface;
+    private Uri lastSavedVideoUri;
+    private static final int EXPORT_VIDEO_REQUEST = 7402;
+    private Button exportVideoButton;
     private boolean godotReady = false;
     private boolean godotSurfaceCallbackRegistered = false;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -196,6 +199,8 @@ public class MainActivity extends FragmentActivity implements GodotHost {
             cm.setPrimaryClip(ClipData.newPlainText("Naskah ZHALIN",result.getText()));toast("Naskah disalin.");
         });
         renderButton=new Button(this); renderButton.setText("MENUNGGU RENDERER 3D"); renderButton.setEnabled(false); root.addView(renderButton);
+        exportVideoButton=new Button(this); exportVideoButton.setText("UNDUH / SIMPAN VIDEO MP4"); exportVideoButton.setEnabled(false); root.addView(exportVideoButton);
+        exportVideoButton.setOnClickListener(v -> exportLastVideo());
         status=new TextView(this); status.setTextColor(Color.rgb(120,220,180));
         status.setTextSize(13); status.setPadding(4,14,4,14); root.addView(status);
         TextView notice=new TextView(this);
@@ -310,7 +315,9 @@ public class MainActivity extends FragmentActivity implements GodotHost {
             } else {
                 try {
                     Uri saved=saveVideo(new FileInputStream(file));
-                    status.setText("Video 3D MP4 tersimpan di Movies/ZHALIN.");
+                    lastSavedVideoUri=saved;
+                    if(exportVideoButton!=null) exportVideoButton.setEnabled(true);
+                    status.setText("Video MP4 tersimpan di Movies/ZHALIN. Tekan UNDUH / SIMPAN untuk menyalin ke folder pilihan.");
                     Intent view=new Intent(Intent.ACTION_VIEW);
                     view.setDataAndType(saved,"video/mp4");
                     view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -323,6 +330,63 @@ public class MainActivity extends FragmentActivity implements GodotHost {
             renderButton.setText("RENDER VIDEO 3D");
             updateGodotRenderAvailability();
         });
+    }
+
+    private void exportLastVideo() {
+        if(lastSavedVideoUri==null) { toast("Belum ada video yang berhasil dirender."); return; }
+        Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("video/mp4");
+        intent.putExtra(Intent.EXTRA_TITLE,"ZHALIN-"+System.currentTimeMillis()+".mp4");
+        try { startActivityForResult(intent,EXPORT_VIDEO_REQUEST); }
+        catch(Exception ex) { shareLastVideo(); }
+    }
+
+    private void shareLastVideo() {
+        if(lastSavedVideoUri==null) { toast("Belum ada video yang dapat dibagikan."); return; }
+        Intent send=new Intent(Intent.ACTION_SEND);
+        send.setType("video/mp4");
+        send.putExtra(Intent.EXTRA_STREAM,lastSavedVideoUri);
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        send.setClipData(ClipData.newUri(getContentResolver(),"Video ZHALIN",lastSavedVideoUri));
+        try { startActivity(Intent.createChooser(send,"Simpan atau bagikan video ZHALIN")); }
+        catch(Exception ex) { toast("Tidak ada aplikasi untuk menyimpan video."); }
+    }
+
+    private void copyVideoToUri(Uri destination) {
+        if(lastSavedVideoUri==null||destination==null) { toast("Lokasi video tidak valid."); return; }
+        worker.execute(() -> {
+            try(InputStream in=getContentResolver().openInputStream(lastSavedVideoUri);
+                OutputStream out=getContentResolver().openOutputStream(destination,"w")) {
+                if(in==null||out==null) throw new IOException("Folder tujuan tidak dapat dibuka.");
+                byte[] buffer=new byte[65536]; int count; long total=0;
+                while((count=in.read(buffer))!=-1) { out.write(buffer,0,count); total+=count; }
+                out.flush();
+                if(total<1024) throw new IOException("File video hasil salinan kosong atau tidak lengkap.");
+                runOnUiThread(() -> { status.setText("Video berhasil disalin ke lokasi pilihan. Ukuran "+(total/1024)+" KB."); toast("Video ZHALIN berhasil disimpan."); });
+            } catch(Exception ex) {
+                runOnUiThread(() -> { status.setText("Gagal menyalin video: "+ex.getMessage()); toast("Penyimpanan video gagal."); });
+            }
+        });
+    }
+
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==EXPORT_VIDEO_REQUEST) {
+            if(resultCode==RESULT_OK&&data!=null&&data.getData()!=null) copyVideoToUri(data.getData());
+            else toast("Penyimpanan video dibatalkan.");
+            return;
+        }
+        if(requestCode==PHOTO_REQUEST && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
+            Uri u=data.getData();
+            try { getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch(Exception ignored) {}
+            getSharedPreferences(PREFS,MODE_PRIVATE).edit().putString(photoKey(pendingPhotoCharacter),u.toString()).apply();
+            toast("Foto referensi "+pendingPhotoCharacter+" tersimpan privat di HP. Foto menjadi panduan visual; kemiripan wajah belum dijamin."); return;
+        }
+        if(requestCode==DEVICE_AUTH_REQUEST) {
+            if(resultCode==RESULT_OK) showMainUi();
+            else { Toast.makeText(this,"Akses ZHALIN ditolak.",Toast.LENGTH_SHORT).show(); finish(); }
+        }
     }
 
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
