@@ -62,6 +62,16 @@ func _process(delta: float) -> void:
 	var active_speaker := int(speaker_indices.get(str(dialogue_lines[dialogue_index]["speaker"]), -1))
 	for i in range(character_roots.size()):
 		var root := character_roots[i]
+		if bool(root.get_meta("is_animal", false)):
+			root.position.y = sin(elapsed * 2.8 + float(i)) * 0.035
+			root.rotation.y = sin(elapsed * 0.9 + float(i)) * 0.10
+			var animal_legs: Array = gesture_nodes[i]["legs"]
+			for leg_index in range(animal_legs.size()):
+				var animal_leg: MeshInstance3D = animal_legs[leg_index]
+				animal_leg.rotation.z = sin(elapsed * 5.0 + float(leg_index)) * 0.22
+			var animal_tail: MeshInstance3D = gesture_nodes[i]["tail"]
+			animal_tail.rotation.x = sin(elapsed * 3.0) * 0.24
+			continue
 		root.position.y = sin(elapsed * 2.0 + float(i)) * 0.025
 		root.rotation.y = sin(elapsed * 0.7 + float(i)) * 0.06
 		var speaking := i == active_speaker
@@ -106,7 +116,7 @@ func _create_editor_ui() -> void:
 	add_child(layer)
 	var panel := PanelContainer.new()
 	panel.anchor_left = 0.02
-	panel.anchor_right = 0.46
+	panel.anchor_right = 0.37
 	panel.anchor_top = 0.025
 	panel.anchor_bottom = 0.975
 	panel.offset_left = 0
@@ -286,6 +296,8 @@ func _build_story() -> void:
 		if not character_name.is_empty() and not names.has(character_name):
 			names.append(character_name)
 	if names.is_empty():
+		names = _infer_cast_from_story(story_input.text)
+	if names.is_empty():
 		names.append("Tokoh Utama")
 	if names.size() > 6:
 		names = names.slice(0, 6)
@@ -313,6 +325,17 @@ func _build_story() -> void:
 	else:
 		_show_dialogue()
 
+func _infer_cast_from_story(story: String) -> Array[String]:
+	var lower := story.to_lower()
+	var inferred: Array[String] = []
+	if lower.contains("kucing") or lower.contains("cat"):
+		inferred.append("Kucing Oren")
+	if lower.contains("anjing") or lower.contains("dog"):
+		inferred.append("Anjing")
+	if lower.contains("burung") or lower.contains("bird"):
+		inferred.append("Burung")
+	return inferred
+
 func _show_dialogue() -> void:
 	if dialogue_lines.is_empty():
 		return
@@ -330,6 +353,8 @@ func _apply_story_scene(index: int) -> void:
 	var ground_color := Color("#8fbd82")
 	if location == "forest":
 		sky = Color("#829d91"); ground_color = Color("#456b43")
+	elif location == "garden":
+		sky = Color("#a9d5ed"); ground_color = Color("#79b967")
 	elif location == "beach":
 		sky = Color("#75c9ed"); ground_color = Color("#e4ce91")
 	elif location == "village":
@@ -353,8 +378,8 @@ func _apply_story_scene(index: int) -> void:
 	ground.position.y = -0.055
 	ground.material_override = _material(ground_color)
 	environment_root.add_child(ground)
-	if location == "forest":
-		for i in range(9):
+	if location == "forest" or location == "garden":
+		for i in range(7 if location == "garden" else 9):
 			var x := float(i - 4) * 1.65
 			var trunk := MeshInstance3D.new()
 			var cylinder := CylinderMesh.new()
@@ -425,6 +450,9 @@ func _create_camera() -> void:
 	camera.look_at(Vector3(0.0, 1.25, 0.0), Vector3.UP)
 
 func _create_character(label: String, origin: Vector3, shirt_color: Color, index: int) -> void:
+	if label.to_lower().contains("kucing") or label.to_lower().contains("cat"):
+		_create_cat(label, origin, index)
+		return
 	var root := Node3D.new()
 	root.position = origin
 	var is_father := label.to_lower() == "ayah"
@@ -479,6 +507,39 @@ func _create_character(label: String, origin: Vector3, shirt_color: Color, index
 	name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	name_tag.modulate = Color("#26384b")
 	root.add_child(name_tag)
+
+func _create_cat(label: String, origin: Vector3, index: int) -> void:
+	var root := Node3D.new()
+	root.position = origin
+	root.set_meta("is_animal", true)
+	stage.add_child(root)
+	character_roots.append(root)
+	speaker_indices[label] = index
+	var orange := _material(Color("#e98728"))
+	var cream := _material(Color("#f6d9ad"))
+	var dark := _material(Color("#39251d"))
+	_add_sphere(root, 0.48, orange, Vector3(0.0, 0.58, 0.0), Vector3(1.35, 0.85, 0.82))
+	_add_sphere(root, 0.34, orange, Vector3(0.42, 0.98, 0.0))
+	for side in [-1.0, 1.0]:
+		var ear := _add_mesh(root, _box_mesh(Vector3(0.19, 0.30, 0.13)), orange, Vector3(0.42 + side * 0.22, 1.27, 0.0))
+		ear.rotation.z = side * -0.22
+		_add_sphere(root, 0.055, dark, Vector3(0.42 + side * 0.13, 1.02, 0.29))
+		var leg := _add_capsule(root, 0.085, 0.42, orange, Vector3(side * 0.30, 0.22, 0.0))
+		var leg_list: Array = gesture_nodes[index]["legs"] if index < gesture_nodes.size() else []
+		leg_list.append(leg)
+		if index < gesture_nodes.size(): gesture_nodes[index]["legs"] = leg_list
+		else: gesture_nodes.append({"legs": [leg], "tail": null})
+	_add_sphere(root, 0.16, cream, Vector3(0.48, 0.88, 0.26), Vector3(1.0, 0.65, 0.35))
+	var tail := _add_capsule(root, 0.075, 0.78, orange, Vector3(-0.57, 0.78, -0.02))
+	tail.rotation.z = 1.0
+	gesture_nodes[index]["tail"] = tail
+	var tag := Label3D.new()
+	tag.text = label
+	tag.position = Vector3(0.0, 1.65, 0.0)
+	tag.font_size = 34
+	tag.outline_size = 6
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	root.add_child(tag)
 
 func _material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
