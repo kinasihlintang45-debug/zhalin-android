@@ -30,34 +30,24 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Locate matching Godot AAR export
+      - name: Locate latest matching Godot AAR export
         id: godot-aar
         env:
           GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
-          BEFORE_SHA: ${{ github.event.before }}
-          HEAD_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          NEED_MATCHING_RUN=false
-          if [ "$EVENT_NAME" = "push" ] && git diff --name-only "$BEFORE_SHA" "$HEAD_SHA" | grep -q '^godot/'; then
-            NEED_MATCHING_RUN=true
-          fi
-          if [ "$NEED_MATCHING_RUN" = true ]; then
-            echo "Godot source changed; waiting for AAR export from $HEAD_SHA"
-            RUN_ID=""
-            for attempt in $(seq 1 60); do
-              RUN_ID="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/godot-android-aar.yml/runs?branch=integrate-godot-3d&per_page=30" --jq '.workflow_runs[] | select(.head_sha == "'"$HEAD_SHA"'" and .status == "completed" and .conclusion == "success") | .id' | head -n 1 || true)"
-              if [ -n "$RUN_ID" ]; then break; fi
-              FAILED="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/godot-android-aar.yml/runs?branch=integrate-godot-3d&per_page=30" --jq '.workflow_runs[] | select(.head_sha == "'"$HEAD_SHA"'" and .status == "completed" and .conclusion == "failure") | .id' | head -n 1 || true)"
-              if [ -n "$FAILED" ]; then echo "Matching Godot AAR workflow failed: $FAILED"; exit 1; fi
-              sleep 20
-            done
-            test -n "$RUN_ID" || { echo "Timed out waiting for matching Godot AAR"; exit 1; }
-          else
-            RUN_ID="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/godot-android-aar.yml/runs?branch=integrate-godot-3d&status=success&per_page=1" --jq '.workflow_runs[0].id')"
-            test -n "$RUN_ID" && test "$RUN_ID" != "null"
-          fi
+          GODOT_SHA="$(git log -1 --format=%H -- godot/)"
+          test -n "$GODOT_SHA"
+          echo "Latest Godot source commit: $GODOT_SHA"
+          RUN_ID=""
+          for attempt in $(seq 1 60); do
+            RUN_ID="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/godot-android-aar.yml/runs?branch=integrate-godot-3d&per_page=50" --jq '.workflow_runs[] | select(.head_sha == "'"$GODOT_SHA"'" and .status == "completed" and .conclusion == "success") | .id' | head -n 1 || true)"
+            if [ -n "$RUN_ID" ]; then break; fi
+            FAILED="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/godot-android-aar.yml/runs?branch=integrate-godot-3d&per_page=50" --jq '.workflow_runs[] | select(.head_sha == "'"$GODOT_SHA"'" and .status == "completed" and .conclusion == "failure") | .id' | head -n 1 || true)"
+            if [ -n "$FAILED" ]; then echo "Matching Godot AAR workflow failed: $FAILED"; exit 1; fi
+            sleep 20
+          done
+          test -n "$RUN_ID" || { echo "Timed out waiting for Godot AAR for $GODOT_SHA"; exit 1; }
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
           echo "Using Godot AAR workflow run $RUN_ID"
 
