@@ -1,9 +1,11 @@
 plugins {
     id 'com.android.application'
 }
+
 android {
     namespace 'com.zhalin.ai'
     compileSdk 35
+
     defaultConfig {
         applicationId 'com.zhalin.ai'
         minSdk 24
@@ -11,4 +13,11 @@ android {
         versionCode 12
         versionName '2.1'
     }
+}
+
+// Godot's exported Android AAR is staged here by the Android CI workflow.
+// Its manifest, resources, native libraries and GodotApp entry point are
+// merged/packaged by the Android Gradle Plugin.
+dependencies {
+    implementation fileTree(dir: 'libs', include: ['*.aar', '*.jar'])
 }
