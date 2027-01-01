@@ -8,6 +8,7 @@ extends Node3D
 
 var elapsed := 0.0
 var dialogue_elapsed := 0.0
+var scene_elapsed := 0.0
 var dialogue_index := 0
 var dialogue_lines: Array[Dictionary] = []
 var character_roots: Array[Node3D] = []
@@ -50,16 +51,22 @@ func _process(delta: float) -> void:
 	if _is_movie_render() and elapsed >= 18.0:
 		get_tree().quit()
 		return
-	if dialogue_lines.is_empty() or character_roots.is_empty():
+	if character_roots.is_empty():
 		return
-	dialogue_elapsed += delta
-	var line_duration := 3.5
-	if dialogue_elapsed >= line_duration:
-		dialogue_elapsed = 0.0
-		dialogue_index = (dialogue_index + 1) % dialogue_lines.size()
-		_show_dialogue()
-		_apply_story_scene(dialogue_index)
-	var active_speaker := int(speaker_indices.get(str(dialogue_lines[dialogue_index]["speaker"]), -1))
+	var active_speaker := -1
+	if not dialogue_lines.is_empty():
+		dialogue_elapsed += delta
+		if dialogue_elapsed >= 3.5:
+			dialogue_elapsed = 0.0
+			dialogue_index = (dialogue_index + 1) % dialogue_lines.size()
+			_show_dialogue()
+			_apply_story_scene(dialogue_index)
+		active_speaker = int(speaker_indices.get(str(dialogue_lines[dialogue_index]["speaker"]), -1))
+	elif scene_plan.size() > 1:
+		scene_elapsed += delta
+		if scene_elapsed >= 4.0:
+			scene_elapsed = 0.0
+			_apply_story_scene(int(elapsed / 4.0) % scene_plan.size())
 	for i in range(character_roots.size()):
 		var root := character_roots[i]
 		if bool(root.get_meta("is_animal", false)):
@@ -286,6 +293,7 @@ func _build_story() -> void:
 	dialogue_lines.clear()
 	dialogue_index = 0
 	dialogue_elapsed = 0.0
+	scene_elapsed = 0.0
 	var plan := StoryPlanner.build_plan(story_input.text, cast_input.text, dialogue_input.text)
 	scene_plan = plan.get("scenes", [])
 	_apply_story_scene(0)
