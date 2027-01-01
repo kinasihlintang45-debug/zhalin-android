@@ -30,7 +30,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Locate latest matching Godot AAR export
+      - name: Locate latest matching Godot AAR artifact
         id: godot-aar
         env:
           GH_TOKEN: ${{ github.token }}
@@ -39,25 +39,32 @@ jobs:
           GODOT_SHA="$(git log -1 --format=%H -- godot/)"
           test -n "$GODOT_SHA"
           echo "Latest Godot source commit: $GODOT_SHA"
+          ARTIFACT_ID=""
           RUN_ID=""
           for attempt in $(seq 1 60); do
-            RUN_ID="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/godot-android-aar.yml/runs?branch=integrate-godot-3d&per_page=50" | jq -r --arg sha "$GODOT_SHA" '.workflow_runs[] | select(.head_sha == $sha and .status == "completed" and .conclusion == "success") | .id' | head -n 1 || true)"
-            if [ -n "$RUN_ID" ]; then break; fi
-            FAILED="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/godot-android-aar.yml/runs?branch=integrate-godot-3d&per_page=50" | jq -r --arg sha "$GODOT_SHA" '.workflow_runs[] | select(.head_sha == $sha and .status == "completed" and .conclusion == "failure") | .id' | head -n 1 || true)"
-            if [ -n "$FAILED" ]; then echo "Matching Godot AAR workflow failed: $FAILED"; exit 1; fi
+            ARTIFACT_JSON="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100")"
+            MATCH="$(printf '%s' "$ARTIFACT_JSON" | jq -r --arg sha "$GODOT_SHA" '.artifacts[] | select(.name == "ZHALIN-Godot-Android-AAR" and .expired == false and .workflow_run.head_sha == $sha) | [.id, .workflow_run.id] | @tsv' | head -n 1 || true)"
+            if [ -n "$MATCH" ]; then
+              ARTIFACT_ID="$(printf '%s' "$MATCH" | cut -f1)"
+              RUN_ID="$(printf '%s' "$MATCH" | cut -f2)"
+              break
+            fi
+            echo "No published AAR artifact for $GODOT_SHA yet (attempt $attempt/60)."
             sleep 20
           done
-          test -n "$RUN_ID" || { echo "Timed out waiting for Godot AAR for $GODOT_SHA"; exit 1; }
+          test -n "$ARTIFACT_ID" || { echo "Timed out waiting for a published Godot AAR artifact for $GODOT_SHA"; exit 1; }
+          echo "artifact_id=$ARTIFACT_ID" >> "$GITHUB_OUTPUT"
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
-          echo "Using Godot AAR workflow run $RUN_ID"
+          echo "Using Godot AAR artifact $ARTIFACT_ID from workflow run $RUN_ID"
 
       - name: Download Godot AAR
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ steps.godot-aar.outputs.run_id }}
+          ARTIFACT_ID: ${{ steps.godot-aar.outputs.artifact_id }}
         run: |
           mkdir -p app/libs
-          gh run download "$RUN_ID" --name ZHALIN-Godot-Android-AAR --dir app/libs --repo "$GITHUB_REPOSITORY"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > /tmp/godot-aar.zip
+          unzip -o /tmp/godot-aar.zip -d app/libs
           test -s app/libs/ZHALIN-3D.aar
           unzip -l app/libs/ZHALIN-3D.aar | grep -E 'classes.jar|AndroidManifest.xml'
 
