@@ -212,6 +212,7 @@ public class MainActivity extends FragmentActivity implements GodotHost {
     @Override public List<String> getCommandLine() {
         List<String> args = new ArrayList<>();
         args.add("--");
+        args.add("--title"); args.add(projectName == null ? "" : projectName.getText().toString());
         args.add("--story"); args.add(prompt == null ? "" : prompt.getText().toString());
         args.add("--cast"); args.add(characters == null ? "" : characters.getText().toString());
         args.add("--dialogue"); args.add(dialogue == null ? "" : dialogue.getText().toString());
