@@ -1,6 +1,15 @@
 package com.zhalin.ai;
 
 import android.app.Activity;
+import androidx.fragment.app.FragmentActivity;
+import org.godotengine.godot.Godot;
+import org.godotengine.godot.GodotFragment;
+import org.godotengine.godot.GodotHost;
+import org.godotengine.godot.plugin.GodotPlugin;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
 import android.os.Bundle;
 import android.os.Environment;
 import android.graphics.Color;
@@ -30,7 +39,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 // Character voice recordings are stored in app-private internal storage.
-public class MainActivity extends Activity {
+public class MainActivity extends FragmentActivity implements GodotHost {
+    private GodotFragment godotFragment;
+    private final int godotContainerId = View.generateViewId();
     private static final int DEVICE_AUTH_REQUEST = 7101;
     private boolean mainUiShown = false;
     private EditText prompt, characters, dialogue, projectName, speakerVoices;
@@ -116,6 +127,27 @@ public class MainActivity extends Activity {
         sub.setTextColor(Color.rgb(120,220,180)); sub.setTextSize(12); sub.setGravity(Gravity.CENTER);
         sub.setPadding(0,6,0,16); root.addView(sub);
 
+        // Embed the Godot renderer in the main application UI.
+        Button open3D = new Button(this);
+        open3D.setText("BUKA PRATINJAU 3D GODOT");
+        root.addView(open3D);
+        FrameLayout godotContainer = new FrameLayout(this);
+        godotContainer.setId(godotContainerId);
+        godotContainer.setVisibility(View.GONE);
+        LinearLayout.LayoutParams godotParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, (int)(420 * getResources().getDisplayMetrics().density));
+        root.addView(godotContainer, godotParams);
+        open3D.setOnClickListener(v -> {
+            if (godotFragment == null) {
+                godotFragment = new GodotFragment();
+                getSupportFragmentManager().beginTransaction()
+                    .replace(godotContainerId, godotFragment, "zhalin_godot_preview")
+                    .commitNowAllowingStateLoss();
+            }
+            godotContainer.setVisibility(View.VISIBLE);
+            status.setText("Renderer Godot 3D aktif di dalam aplikasi.");
+        });
+
         root.addView(label("Nama proyek / cerita"));
         projectName=field("Contoh: Petualangan di Hutan",1); root.addView(projectName);
         root.addView(label("1. Ceritakan video yang ingin dibuat"));
@@ -167,6 +199,31 @@ public class MainActivity extends Activity {
         notice.setTextColor(Color.LTGRAY); notice.setTextSize(12); root.addView(notice);
         setContentView(scroll);
     }
+    @Override public android.app.Activity getActivity() { return this; }
+
+    @Override public Godot getGodot() {
+        return godotFragment == null ? null : godotFragment.getGodot();
+    }
+
+    @Override public Set<GodotPlugin> getHostPlugins(Godot engine) {
+        return Collections.emptySet();
+    }
+
+    @Override public List<String> getCommandLine() {
+        List<String> args = new ArrayList<>();
+        args.add("--");
+        args.add("--story"); args.add(prompt == null ? "" : prompt.getText().toString());
+        args.add("--cast"); args.add(characters == null ? "" : characters.getText().toString());
+        args.add("--dialogue"); args.add(dialogue == null ? "" : dialogue.getText().toString());
+        return args;
+    }
+
+    @Override public void onGodotMainLoopStarted() {
+        runOnUiThread(() -> {
+            if (status != null) status.setText("Pratinjau Godot 3D berjalan. Encoder MP4 3D belum diaktifkan.");
+        });
+    }
+
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
 
     private File voiceFile(String profile) {
