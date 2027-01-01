@@ -17,7 +17,11 @@ var subtitle_label: Label
 var speaker_label: Label
 var cast_input: TextEdit
 var dialogue_input: TextEdit
+var story_input: TextEdit
 var title_input: LineEdit
+var scene_plan: Array[Dictionary] = []
+var environment_root: Node3D
+var world_environment: WorldEnvironment
 
 const SHIRT_COLORS := ["#477fba", "#d77c9b", "#6b9b79", "#b58a52", "#8a79bd", "#4b9da3"]
 
@@ -29,6 +33,9 @@ func _ready() -> void:
 	stage = Node3D.new()
 	stage.name = "StoryStage"
 	add_child(stage)
+	environment_root = Node3D.new()
+	environment_root.name = "StoryEnvironment"
+	stage.add_child(environment_root)
 	_create_camera()
 	_create_editor_ui()
 	_load_launch_inputs()
@@ -49,6 +56,7 @@ func _process(delta: float) -> void:
 		dialogue_elapsed = 0.0
 		dialogue_index = (dialogue_index + 1) % dialogue_lines.size()
 		_show_dialogue()
+		_apply_story_scene(dialogue_index)
 	var active_speaker := int(speaker_indices.get(str(dialogue_lines[dialogue_index]["speaker"]), -1))
 	for i in range(character_roots.size()):
 		var root := character_roots[i]
@@ -79,7 +87,7 @@ func _load_launch_inputs() -> void:
 		if i + 1 < args.size():
 			var value := args[i + 1]
 			if key == "--story":
-				title_input.text = value
+				story_input.text = value
 			elif key == "--cast":
 				cast_input.text = value.replace("|", "\\n")
 			elif key == "--dialogue":
@@ -108,6 +116,13 @@ func _create_editor_ui() -> void:
 	title_input = LineEdit.new()
 	title_input.placeholder_text = "Judul cerita"
 	column.add_child(title_input)
+	var story_caption := Label.new()
+	story_caption.text = "Naskah cerita lengkap (adegan mengikuti teks ini)"
+	column.add_child(story_caption)
+	story_input = TextEdit.new()
+	story_input.custom_minimum_size = Vector2(0, 130)
+	story_input.placeholder_text = "Tulis alur cerita lengkap, urutan kejadian, lokasi, dan akhir cerita..."
+	column.add_child(story_input)
 	var cast_label := Label.new()
 	cast_label.text = "Tokoh (satu nama per baris)"
 	column.add_child(cast_label)
@@ -152,6 +167,9 @@ func _create_editor_ui() -> void:
 
 func _build_story() -> void:
 	for child in stage.get_children():
+		if child != environment_root:
+			child.queue_free()
+	for child in environment_root.get_children():
 		child.queue_free()
 	character_roots.clear()
 	mouth_nodes.clear()
@@ -160,6 +178,9 @@ func _build_story() -> void:
 	dialogue_lines.clear()
 	dialogue_index = 0
 	dialogue_elapsed = 0.0
+	var plan := StoryPlanner.build_plan(story_input.text, cast_input.text, dialogue_input.text)
+	scene_plan = plan.get("scenes", [])
+	_apply_story_scene(0)
 
 	var names: Array[String] = []
 	for raw_name in cast_input.text.split("\n"):
@@ -198,8 +219,81 @@ func _show_dialogue() -> void:
 	speaker_label.text = str(line["speaker"])
 	subtitle_label.text = str(line["text"])
 
+func _apply_story_scene(index: int) -> void:
+	if scene_plan.is_empty() or environment_root == null:
+		return
+	var beat: Dictionary = scene_plan[index % scene_plan.size()]
+	var location := str(beat.get("location", "open"))
+	var mood := str(beat.get("mood", "neutral"))
+	var sky := Color("#a9d5ed")
+	var ground_color := Color("#8fbd82")
+	if location == "forest":
+		sky = Color("#829d91"); ground_color = Color("#456b43")
+	elif location == "beach":
+		sky = Color("#75c9ed"); ground_color = Color("#e4ce91")
+	elif location == "village":
+		sky = Color("#b9d7ed"); ground_color = Color("#79a65d")
+	elif location == "city":
+		sky = Color("#9aaec2"); ground_color = Color("#69717c")
+	elif location == "house":
+		sky = Color("#d4bda5"); ground_color = Color("#92765f")
+	elif location == "school":
+		sky = Color("#a9c9dc"); ground_color = Color("#879b70")
+	if mood == "tense":
+		sky = sky.darkened(0.28)
+	elif mood == "sad":
+		sky = sky.darkened(0.16)
+	if world_environment != null and world_environment.environment != null:
+		world_environment.environment.background_color = sky
+	var ground := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(16.0, 10.0)
+	ground.mesh = plane
+	ground.position.y = -0.055
+	ground.material_override = _material(ground_color)
+	environment_root.add_child(ground)
+	if location == "forest":
+		for i in range(9):
+			var x := float(i - 4) * 1.65
+			var trunk := MeshInstance3D.new()
+			var cylinder := CylinderMesh.new()
+			cylinder.top_radius = 0.12
+			cylinder.bottom_radius = 0.20
+			cylinder.height = 1.6
+			trunk.mesh = cylinder
+			trunk.position = Vector3(x, 0.8, -2.2 - float(i % 3) * 0.45)
+			trunk.material_override = _material(Color("#65452f"))
+			environment_root.add_child(trunk)
+			var crown := MeshInstance3D.new()
+			var sphere := SphereMesh.new()
+			sphere.radius = 0.85
+			sphere.height = 1.7
+			crown.mesh = sphere
+			crown.position = trunk.position + Vector3(0, 1.25, 0)
+			crown.material_override = _material(Color("#356b43"))
+			environment_root.add_child(crown)
+	elif location == "beach":
+		var water := MeshInstance3D.new()
+		var water_plane := PlaneMesh.new()
+		water_plane.size = Vector2(16.0, 3.0)
+		water.mesh = water_plane
+		water.position = Vector3(0, 0.015, -3.4)
+		water.material_override = _material(Color("#258fc2"))
+		environment_root.add_child(water)
+	elif location == "city" or location == "village" or location == "school" or location == "house":
+		for i in range(5):
+			var building := MeshInstance3D.new()
+			var block := BoxMesh.new()
+			block.size = Vector3(1.4, 2.0 + float(i % 2), 1.2)
+			building.mesh = block
+			building.position = Vector3(float(i - 2) * 2.0, block.size.y * 0.5 - 0.05, -3.0)
+			building.material_override = _material(Color("#c9b69b") if location != "city" else Color("#788b9f"))
+			environment_root.add_child(building)
+
+
 func _create_world() -> void:
 	var world := WorldEnvironment.new()
+	world_environment = world
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color("#a9d5ed")
