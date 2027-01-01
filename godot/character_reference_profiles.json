@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "purpose": "Offline visual design profiles derived from the five user-supplied cartoon child references.",
+  "reference_style": {
+    "render_style": "soft, friendly, rounded 3D cartoon for children's stories",
+    "head_proportion": "slightly oversized rounded head",
+    "eyes": "large expressive eyes with visible highlights",
+    "face": "gentle smile and subtle cheek blush",
+    "hair": "distinct silhouettes; short or spiky for boys, longer or tied styles for girls when described",
+    "clothing": "bright simple shirts, shorts or skirts, shoes; preserve colors stated in the script",
+    "consistency": "keep each named character's appearance stable across scenes"
+  },
+  "story_rules": {
+    "animals": "create the named animal species, never substitute a butterfly, bird, or cat with a human-like character",
+    "gender": "use explicit script terms such as anak laki-laki, anak perempuan, pria, wanita, putra, or putri",
+    "appearance": "explicit hair, skin-tone, and clothing descriptions in the script override defaults",
+    "likeness_target": "visual style guidance only; no numeric similarity guarantee"
+  },
+  "references": [
+    {"id":"children-group-reference","description":"multiple boys and girls in colorful outfits and varied hair silhouettes"},
+    {"id":"boy-girl-pair-reference","description":"rounded child faces, large eyes, short brown hair and dark ponytail"},
+    {"id":"two-children-reference","description":"soft storybook proportions, distinct outfits and hair"},
+    {"id":"outdoor-children-reference","description":"bright green and orange clothing, backpacks and friendly expressions"},
+    {"id":"3d-boy-reference","description":"polished 3D cartoon boy, large head and eyes, orange shirt, blue shorts"}
+  ]
+}
