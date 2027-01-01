@@ -468,7 +468,7 @@ func _apply_story_scene(index: int) -> void:
 	ground.material_override = _material(ground_color)
 	environment_root.add_child(ground)
 	if location == "forest" or location == "garden":
-		for i in range(7 if location == "garden" else 9):
+		for i in range(5 if location == "garden" else 6):
 			var x := float(i - 4) * 1.65
 			var trunk := MeshInstance3D.new()
 			var cylinder := CylinderMesh.new()
@@ -520,7 +520,7 @@ func _create_world() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
 	sun.light_energy = 1.25
-	sun.shadow_enabled = true
+	sun.shadow_enabled = false
 	add_child(sun)
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
