@@ -2,32 +2,68 @@ name: Build ZHALIN AI APK
 
 on:
   workflow_dispatch:
-  push:
-    branches: [ main, integrate-godot-3d ]
+  workflow_run:
+    workflows: ["Build ZHALIN Godot Android AAR"]
+    types: [completed]
+    branches: [integrate-godot-3d]
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK
-        run: gradle assembleDebug
+
+      - name: Download Godot AAR from triggering export run
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          mkdir -p app/libs
+          gh run download "$RUN_ID" --name ZHALIN-Godot-Android-AAR --dir app/libs --repo "$GITHUB_REPOSITORY"
+          test -s app/libs/ZHALIN-3D.aar
+
+      - name: Download latest successful Godot AAR for manual build
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p app/libs
+          RUN_ID="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/godot-android-aar.yml/runs?branch=integrate-godot-3d&status=success&per_page=1" --jq '.workflow_runs[0].id')"
+          test -n "$RUN_ID" && test "$RUN_ID" != "null"
+          gh run download "$RUN_ID" --name ZHALIN-Godot-Android-AAR --dir app/libs --repo "$GITHUB_REPOSITORY"
+          test -s app/libs/ZHALIN-3D.aar
+
+      - name: Verify Godot AAR is present
+        run: |
+          test -s app/libs/ZHALIN-3D.aar
+          unzip -l app/libs/ZHALIN-3D.aar | grep -E 'classes.jar|AndroidManifest.xml'
+
+      - name: Build debug APK with Godot AAR
+        run: gradle --no-daemon clean assembleDebug
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ZHALIN-AI-debug
+          name: ZHALIN-AI-debug-with-Godot
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
