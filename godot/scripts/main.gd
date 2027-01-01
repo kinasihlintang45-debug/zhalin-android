@@ -4,6 +4,7 @@ extends Node3D
 # ZHALIN 3D Story Studio prototype.
 # User-defined cast and dialogue; all characters are generated per project.
 # This is a real-time 3D preview, not yet an MP4 renderer.
+# Android MainActivity hosts this scene through GodotFragment/GodotHost and supplies title, story, cast and dialogue arguments.
 
 var elapsed := 0.0
 var dialogue_elapsed := 0.0
