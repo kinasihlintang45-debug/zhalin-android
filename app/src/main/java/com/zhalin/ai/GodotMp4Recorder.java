@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit;
 /** Captures frames from the actual Godot SurfaceView and encodes them as H.264 MP4. */
 final class GodotMp4Recorder {
     interface Callback { void onFinished(File file, Exception error); }
-    private static final int W=640, H=360, FPS=10, BITRATE=2_000_000;
+    private static final int W=480, H=560, FPS=10, BITRATE=2_000_000;
     private GodotMp4Recorder() {}
 
     static void record(Activity activity, SurfaceView source, int seconds, File output, Callback callback) {
@@ -59,6 +59,7 @@ final class GodotMp4Recorder {
                     codec.queueInputBuffer(inputIndex,0,W*H*3/2,frame*1_000_000L/FPS,0);
                     Drain d=drain(codec,muxer,info,false,muxerStarted,track);
                     muxerStarted=d.started; track=d.track;
+                    android.os.SystemClock.sleep(100);
                 }
                 int end;
                 while((end=codec.dequeueInputBuffer(10_000))<0) {
