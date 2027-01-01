@@ -39,7 +39,7 @@ func _ready() -> void:
 	_create_camera()
 	_create_editor_ui()
 	_load_launch_inputs()
-	if not dialogue_input.text.strip_edges().is_empty():
+	if not story_input.text.strip_edges().is_empty() or not dialogue_input.text.strip_edges().is_empty():
 		_build_story()
 
 func _process(delta: float) -> void:
@@ -206,6 +206,9 @@ func _build_story() -> void:
 		var words := clean_line.substr(separator + 1).strip_edges()
 		if not words.is_empty():
 			dialogue_lines.append({"speaker": speaker, "text": words})
+	if dialogue_lines.is_empty() and not scene_plan.is_empty():
+		for beat in scene_plan:
+			dialogue_lines.append({"speaker": names[0], "text": str(beat.get("text", ""))})
 	if dialogue_lines.is_empty():
 		speaker_label.text = ""
 		subtitle_label.text = ""
