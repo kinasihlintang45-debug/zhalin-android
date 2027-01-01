@@ -41,9 +41,9 @@ jobs:
           echo "Latest Godot source commit: $GODOT_SHA"
           RUN_ID=""
           for attempt in $(seq 1 60); do
-            RUN_ID="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/godot-android-aar.yml/runs?branch=integrate-godot-3d&per_page=50" --jq '.workflow_runs[] | select(.head_sha == "'"$GODOT_SHA"'" and .status == "completed" and .conclusion == "success") | .id' | head -n 1 || true)"
+            RUN_ID="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/godot-android-aar.yml/runs?branch=integrate-godot-3d&per_page=50" | jq -r --arg sha "$GODOT_SHA" '.workflow_runs[] | select(.head_sha == $sha and .status == "completed" and .conclusion == "success") | .id' | head -n 1 || true)"
             if [ -n "$RUN_ID" ]; then break; fi
-            FAILED="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/godot-android-aar.yml/runs?branch=integrate-godot-3d&per_page=50" --jq '.workflow_runs[] | select(.head_sha == "'"$GODOT_SHA"'" and .status == "completed" and .conclusion == "failure") | .id' | head -n 1 || true)"
+            FAILED="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/godot-android-aar.yml/runs?branch=integrate-godot-3d&per_page=50" | jq -r --arg sha "$GODOT_SHA" '.workflow_runs[] | select(.head_sha == $sha and .status == "completed" and .conclusion == "failure") | .id' | head -n 1 || true)"
             if [ -n "$FAILED" ]; then echo "Matching Godot AAR workflow failed: $FAILED"; exit 1; fi
             sleep 20
           done
