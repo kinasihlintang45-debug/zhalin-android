@@ -10,8 +10,8 @@ android {
         applicationId 'com.zhalin.ai'
         minSdk 24
         targetSdk 35
-        versionCode 13
-        versionName '2.2'
+        versionCode 14
+        versionName '2.3'
 
         // Preserve Godot's hidden .godot project data inside the exported AAR.
         aaptOptions {
