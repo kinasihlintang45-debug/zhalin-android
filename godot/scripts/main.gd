@@ -544,17 +544,18 @@ func _create_character(label: String, origin: Vector3, shirt_color: Color, index
 		return
 	var root := Node3D.new()
 	root.position = origin
+	var profile_text := (label + " " + story_input.text).to_lower()
 	var is_father := label.to_lower() == "ayah"
-	var is_girl := label.to_lower() == "lintang"
-	var is_boy := label.to_lower() == "zhafran"
-	root.scale = Vector3.ONE * (1.16 if is_father else (0.82 if is_girl else (0.88 if is_boy else 1.0)))
+	var is_girl := _profile_is_girl(profile_text)
+	var is_boy := _profile_is_boy(profile_text)
+	root.scale = Vector3.ONE * (1.12 if is_father else (0.94 if is_girl or is_boy else 1.0))
 	stage.add_child(root)
 	character_roots.append(root)
 	speaker_indices[label] = index
-	var skin := _material(Color("#f0bd91"))
-	var shirt := _material(shirt_color)
-	var pants := _material(Color("#35465e"))
-	var hair := _material(Color("#242329"))
+	var skin := _material(_profile_skin(profile_text))
+	var shirt := _material(_profile_shirt(profile_text, shirt_color))
+	var pants := _material(Color("#35465e") if not is_girl else Color("#4c587a"))
+	var hair := _material(_profile_hair(profile_text))
 	if is_girl:
 		hair = _material(Color("#211d20"))
 	var eye := _material(Color("#242329"))
@@ -572,11 +573,15 @@ func _create_character(label: String, origin: Vector3, shirt_color: Color, index
 		leg_node.rotation.z = side * 0.035
 		legs.append(leg_node)
 	gesture_nodes.append({"arms": arms, "legs": legs})
-	_add_sphere(root, 0.34, skin, Vector3(0.0, 1.82, 0.0))
-	_add_sphere(root, 0.355, hair, Vector3(0.0, 2.035, -0.015), Vector3(1.0, 0.62, 1.0))
+	# Friendly 3D cartoon proportions inspired by the supplied child-character references.
+	_add_sphere(root, 0.39, skin, Vector3(0.0, 1.82, 0.0), Vector3(1.0, 1.03, 0.92))
+	_add_sphere(root, 0.365, hair, Vector3(0.0, 2.075, -0.025), Vector3(1.08, 0.68, 1.0))
 	if is_girl:
-		_add_sphere(root, 0.16, hair, Vector3(-0.30, 1.78, -0.015), Vector3(0.75, 1.35, 0.85))
-		_add_sphere(root, 0.16, hair, Vector3(0.30, 1.78, -0.015), Vector3(0.75, 1.35, 0.85))
+		_add_sphere(root, 0.17, hair, Vector3(-0.31, 1.80, -0.015), Vector3(0.78, 1.42, 0.88))
+		_add_sphere(root, 0.17, hair, Vector3(0.31, 1.80, -0.015), Vector3(0.78, 1.42, 0.88))
+		_add_sphere(root, 0.12, hair, Vector3(0.38, 2.18, -0.04), Vector3(1.0, 0.9, 1.0))
+	else:
+		_add_sphere(root, 0.23, hair, Vector3(-0.13, 2.19, 0.12), Vector3(1.0, 0.45, 0.45))
 	if is_father:
 		var ink := _material(Color("#30343b"))
 		for side in [-1.0, 1.0]:
@@ -584,9 +589,13 @@ func _create_character(label: String, origin: Vector3, shirt_color: Color, index
 				var tattoo := _add_sphere(root, 0.035, ink, Vector3(side * (0.36 + float(mark) * 0.012), 0.91 + float(mark) * 0.10, 0.088), Vector3(1.0, 1.8, 0.35))
 				tattoo.rotation.z = side * 0.25
 	for side in [-1.0, 1.0]:
-		_add_sphere(root, 0.047, eye, Vector3(side * 0.125, 1.86, 0.296), Vector3(1.0, 1.15, 0.45))
-	_add_sphere(root, 0.045, skin, Vector3(0.0, 1.75, 0.32))
-	var mouth := _add_mesh(root, _box_mesh(Vector3(0.15, 0.035, 0.025)), mouth_mat, Vector3(0.0, 1.655, 0.315))
+		_add_sphere(root, 0.082, _material(Color("#fffaf2")), Vector3(side * 0.135, 1.87, 0.315), Vector3(1.0, 1.12, 0.48))
+		_add_sphere(root, 0.052, eye, Vector3(side * 0.135, 1.87, 0.357), Vector3(1.0, 1.12, 0.48))
+		_add_sphere(root, 0.018, _material(Color("#ffffff")), Vector3(side * 0.145 - 0.012, 1.895, 0.378))
+	_add_sphere(root, 0.07, _material(Color("#e9958d")), Vector3(-0.235, 1.73, 0.285), Vector3(1.0, 0.55, 0.25))
+	_add_sphere(root, 0.07, _material(Color("#e9958d")), Vector3(0.235, 1.73, 0.285), Vector3(1.0, 0.55, 0.25))
+	_add_sphere(root, 0.045, skin, Vector3(0.0, 1.77, 0.34))
+	var mouth := _add_mesh(root, _box_mesh(Vector3(0.17, 0.045, 0.025)), mouth_mat, Vector3(0.0, 1.655, 0.325))
 	mouth_nodes.append(mouth)
 	var name_tag := Label3D.new()
 	name_tag.text = label
@@ -596,6 +605,36 @@ func _create_character(label: String, origin: Vector3, shirt_color: Color, index
 	name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	name_tag.modulate = Color("#26384b")
 	root.add_child(name_tag)
+
+func _profile_is_girl(text: String) -> bool:
+	for word in ["perempuan", "anak perempuan", "gadis", "siswi", "putri", "cewek"]:
+		if text.contains(word): return true
+	return text.contains("lintang")
+
+func _profile_is_boy(text: String) -> bool:
+	for word in ["laki-laki", "anak laki", "putra", "siswa", "cowok"]:
+		if text.contains(word): return true
+	return text.contains("zhafran")
+
+func _profile_skin(text: String) -> Color:
+	if text.contains("kulit sawo matang") or text.contains("kulit cokelat"): return Color("#b97850")
+	if text.contains("kulit gelap"): return Color("#81533f")
+	if text.contains("kulit cerah"): return Color("#f3c5a5")
+	return Color("#efb58f")
+
+func _profile_hair(text: String) -> Color:
+	if text.contains("rambut pirang") or text.contains("rambut kuning"): return Color("#d99a43")
+	if text.contains("rambut merah"): return Color("#9a4937")
+	if text.contains("rambut cokelat"): return Color("#704638")
+	return Color("#29242a")
+
+func _profile_shirt(text: String, fallback: Color) -> Color:
+	if text.contains("baju merah") or text.contains("kaus merah"): return Color("#c83d43")
+	if text.contains("baju biru") or text.contains("kaus biru"): return Color("#438eb9")
+	if text.contains("baju hijau") or text.contains("kaus hijau"): return Color("#5d9c62")
+	if text.contains("baju kuning") or text.contains("kaus kuning"): return Color("#e5b33f")
+	if text.contains("baju oranye") or text.contains("kaus oranye"): return Color("#e98728")
+	return fallback
 
 func _create_cat(label: String, origin: Vector3, index: int) -> void:
 	var root := Node3D.new()
