@@ -72,6 +72,11 @@ jobs:
           file godot/build/ZHALIN-3D.aar
           unzip -l godot/build/ZHALIN-3D.aar | head -40
 
+      - name: Verify exported Godot dependency bundle
+        run: |
+          test -s godot/build/ZHALIN-3D.aar
+          if [ -d godot/build/aar_deps ]; then find godot/build/aar_deps -type f -maxdepth 4 -print; else echo 'No external aar_deps directory emitted by this Godot export; AAR is self-contained.'; fi
+
       - name: Upload Godot Android AAR
         uses: actions/upload-artifact@v4
         with:
