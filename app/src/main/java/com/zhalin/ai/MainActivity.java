@@ -27,6 +27,7 @@ import android.provider.MediaStore;
 import android.content.ContentValues;
 import android.net.Uri;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.*;
 import android.view.MenuItem;
 import org.json.JSONArray;
