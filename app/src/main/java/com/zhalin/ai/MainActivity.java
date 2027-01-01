@@ -28,6 +28,8 @@ import android.content.ContentValues;
 import android.net.Uri;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.SurfaceView;
 import android.widget.*;
 import android.view.MenuItem;
 import org.json.JSONArray;
@@ -52,6 +54,8 @@ public class MainActivity extends FragmentActivity implements GodotHost {
     private Spinner duration, style, voice;
     private TextView result, status;
     private Button renderButton;
+    private SurfaceView godotSurface;
+    private boolean godotReady = false;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private MediaRecorder voiceRecorder;
     private String activeVoiceProfile = "";
@@ -146,7 +150,7 @@ public class MainActivity extends FragmentActivity implements GodotHost {
                     .commitNowAllowingStateLoss();
             }
             godotContainer.setVisibility(View.VISIBLE);
-            status.setText("Renderer Godot 3D aktif di dalam aplikasi.");
+            status.setText("Memulai renderer Godot 3D…");
         });
 
         root.addView(label("Nama proyek / cerita"));
@@ -161,8 +165,8 @@ public class MainActivity extends FragmentActivity implements GodotHost {
         speakerVoices=field("Contoh: Raka=Pria dewasa; Sari=Wanita dewasa; Bimo=Anak laki-laki; Nia=Anak perempuan",2); root.addView(speakerVoices);
         root.addView(label("4. Durasi video"));
         duration=choices(new String[]{"15 detik","30 detik","60 detik","90 detik"}); root.addView(duration);
-        root.addView(label("5. Gaya visual — renderer video saat ini masih 2D"));
-        style=choices(new String[]{"Animasi 2D (mesin saat ini)","Film realistis (pratinjau 2D)","Anime (pratinjau 2D)","Kartun 2D","Sinematik (pratinjau 2D)"}); root.addView(style);
+        root.addView(label("5. Gaya visual 3D"));
+        style=choices(new String[]{"Animasi 3D","Film 3D bergaya realistis","Anime 3D","Kartun 3D","Sinematik 3D"}); root.addView(style);
         root.addView(label("6. Gaya suara"));
         voice=choices(new String[]{"Suara natural","Ceria dan ekspresif","Lembut","Dramatis","Narator dokumenter"}); root.addView(voice);
 
@@ -190,14 +194,13 @@ public class MainActivity extends FragmentActivity implements GodotHost {
             ClipboardManager cm=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
             cm.setPrimaryClip(ClipData.newPlainText("Naskah ZHALIN",result.getText()));toast("Naskah disalin.");
         });
-        renderButton=new Button(this); renderButton.setText("RENDER VIDEO 3D BELUM SIAP"); renderButton.setEnabled(false); root.addView(renderButton);
-        // Safety gate: do not let users generate another misleading 2D MP4 while
-        // the Godot Android renderer and MP4 frame encoder are not integrated.
+        renderButton=new Button(this); renderButton.setText("MENUNGGU RENDERER 3D"); renderButton.setEnabled(false); root.addView(renderButton);
         status=new TextView(this); status.setTextColor(Color.rgb(120,220,180));
         status.setTextSize(13); status.setPadding(4,14,4,14); root.addView(status);
         TextView notice=new TextView(this);
-        notice.setText("PERINGATAN JUJUR: renderer MP4 yang terpasang di APK ini masih 2D. Pilihan gaya di atas tidak mengubahnya menjadi 3D. Pratinjau Godot 3D belum terhubung ke tombol BUAT VIDEO MP4. Jangan anggap hasil MP4 dari tombol ini sebagai video 3D. Mesin animasi 2D lokal: karakter, latar, dan gerakan adegan dibuat di HP. Mulut karakter bergerak mengikuti naik-turun suara dialog agar tampak sedang berbicara; ini pendekatan sederhana, bukan lip-sync AI per kata. Gunakan format Nama Tokoh: dialog, satu tokoh per baris. Suara dibedakan untuk Ayah/pria dewasa, Ibu/wanita dewasa, Zhafran/anak laki-laki, dan Lintang/anak perempuan; gerak mulut mengikuti giliran bicara. Hasil suara bergantung pada suara Bahasa Indonesia yang tersedia di HP. Belum menghasilkan manusia realistis. ZHALIN tidak meminta izin membaca pesan, panggilan, kontak, galeri, atau notifikasi.");
+        notice.setText("Render MP4 mengambil frame langsung dari permukaan renderer Godot 3D dan mengenkodenya menjadi H.264. Buka pratinjau 3D terlebih dahulu. Hasil bergantung pada kemampuan encoder perangkat.");
         notice.setTextColor(Color.LTGRAY); notice.setTextSize(12); root.addView(notice);
+        renderButton.setOnClickListener(v -> startGodotMp4Render());
         setContentView(scroll);
     }
     @Override public android.app.Activity getActivity() { return this; }
@@ -222,7 +225,70 @@ public class MainActivity extends FragmentActivity implements GodotHost {
 
     @Override public void onGodotMainLoopStarted() {
         runOnUiThread(() -> {
-            if (status != null) status.setText("Pratinjau Godot 3D berjalan. Encoder MP4 3D belum diaktifkan.");
+            godotReady = true;
+            if (status != null) status.setText("Godot 3D berjalan. Menyiapkan permukaan video…");
+            locateGodotSurface(0);
+        });
+    }
+
+    private void locateGodotSurface(int attempt) {
+        if (godotFragment == null || godotFragment.getView() == null) return;
+        godotSurface = findSurfaceView(godotFragment.getView());
+        if (godotSurface != null && godotSurface.getHolder().getSurface() != null
+                && godotSurface.getHolder().getSurface().isValid()) {
+            renderButton.setText("RENDER VIDEO 3D");
+            renderButton.setEnabled(true);
+            status.setText("Renderer 3D siap. Video MP4 akan direkam langsung dari tampilan Godot.");
+        } else if (attempt < 20) {
+            new android.os.Handler(getMainLooper()).postDelayed(() -> locateGodotSurface(attempt + 1), 500);
+        } else {
+            status.setText("Permukaan video Godot tidak ditemukan. Render belum dapat dimulai.");
+        }
+    }
+
+    private SurfaceView findSurfaceView(View view) {
+        if (view instanceof SurfaceView) return (SurfaceView)view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup)view;
+            for (int i=0; i<group.getChildCount(); i++) {
+                SurfaceView found = findSurfaceView(group.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private void startGodotMp4Render() {
+        if (!godotReady || godotSurface == null || !godotSurface.getHolder().getSurface().isValid()) {
+            toast("Buka pratinjau Godot 3D dan tunggu sampai siap.");
+            return;
+        }
+        int[] seconds={15,30,60,90};
+        int selected=Math.max(0,Math.min(duration.getSelectedItemPosition(),seconds.length-1));
+        int length=seconds[selected];
+        renderButton.setEnabled(false);
+        renderButton.setText("MERENDER VIDEO 3D…");
+        status.setText("Merekam frame 3D Godot dan mengenkode MP4 H.264. Jangan tutup aplikasi.");
+        File target=new File(getCacheDir(),"zhalin-godot-"+System.currentTimeMillis()+".mp4");
+        GodotMp4Recorder.record(this,godotSurface,length,target,(file,error)->{
+            if(error!=null) {
+                status.setText("Render gagal: "+error.getMessage());
+                toast("Render 3D gagal: "+error.getMessage());
+            } else {
+                try {
+                    Uri saved=saveVideo(new FileInputStream(file));
+                    status.setText("Video 3D MP4 tersimpan di Movies/ZHALIN.");
+                    Intent view=new Intent(Intent.ACTION_VIEW);
+                    view.setDataAndType(saved,"video/mp4");
+                    view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    try { startActivity(view); } catch(Exception ignored) {}
+                } catch(Exception ex) {
+                    status.setText("MP4 selesai, tetapi gagal disimpan: "+ex.getMessage());
+                }
+                if(file.exists()) file.delete();
+            }
+            renderButton.setText("RENDER VIDEO 3D");
+            renderButton.setEnabled(godotReady && godotSurface!=null);
         });
     }
 
