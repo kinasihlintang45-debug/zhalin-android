@@ -25,12 +25,11 @@ final class GodotMp4Recorder {
 
     static void record(Activity activity, SurfaceView source, int seconds, File output, Callback callback) {
         new Thread(() -> {
-            MediaCodec codec=null; MediaMuxer muxer=null; Bitmap bitmap=null;
+            MediaCodec codec=null; MediaMuxer muxer=null;
             boolean muxerStarted=false; int track=-1;
             try {
                 if(source==null || source.getHolder().getSurface()==null || !source.getHolder().getSurface().isValid())
                     throw new IllegalStateException("Permukaan render Godot 3D belum tersedia.");
-                bitmap=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888);
                 MediaFormat format=MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC,W,H);
                 format.setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar);
                 format.setInteger(MediaFormat.KEY_BIT_RATE,BITRATE);
@@ -45,12 +44,8 @@ final class GodotMp4Recorder {
                 long frameCount=(long)seconds*FPS;
                 for(int frame=0;frame<frameCount;frame++) {
                     Bitmap captured=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888);
-                    CountDownLatch latch=new CountDownLatch(1);
                     final int[] copyResult={PixelCopy.ERROR_UNKNOWN};
                     Handler main=new Handler(Looper.getMainLooper());
-                    main.post(() -> PixelCopy.request(source,captured,copyResult::[0],main));
-                    if(!latch.await(1,TimeUnit.MILLISECONDS)) { /* callback is installed below by the second request */ }
-                    // PixelCopy callback must signal the worker; use a dedicated request.
                     CountDownLatch copied=new CountDownLatch(1);
                     main.post(() -> PixelCopy.request(source,captured,result->{copyResult[0]=result;copied.countDown();},main));
                     if(!copied.await(3,TimeUnit.SECONDS) || copyResult[0]!=PixelCopy.SUCCESS) {
@@ -79,7 +74,6 @@ final class GodotMp4Recorder {
                 if(output.exists()) output.delete();
                 activity.runOnUiThread(()->callback.onFinished(null,ex)); return;
             } finally {
-                if(bitmap!=null && !bitmap.isRecycled()) bitmap.recycle();
                 if(codec!=null) { try{codec.stop();}catch(Exception ignored){} codec.release(); }
                 if(muxer!=null) { try{muxer.stop();}catch(Exception ignored){} muxer.release(); }
             }
