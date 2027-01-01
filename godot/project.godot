@@ -10,7 +10,6 @@ window/size/viewport_width=720
 window/size/viewport_height=405
 window/stretch/mode="canvas_items"
 
-[application]
 run/max_fps=30
 
 [rendering]
