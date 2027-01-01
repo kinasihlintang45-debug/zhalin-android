@@ -13,7 +13,7 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <!-- Godot is embedded as a Fragment. Its standalone launcher activity must not create a second home-screen icon. -->
-        <activity android:name="org.godotengine.godot.GodotApp" tools:node="remove" />
+        <activity-alias android:name="com.godot.game.GodotAppLauncher" tools:node="remove" />
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="fullUser" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode|density|locale|layoutDirection">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
