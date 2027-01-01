@@ -9,6 +9,7 @@ extends Node3D
 var elapsed := 0.0
 var dialogue_elapsed := 0.0
 var scene_elapsed := 0.0
+var active_scene_index := 0
 var dialogue_index := 0
 var dialogue_lines: Array[Dictionary] = []
 var character_roots: Array[Node3D] = []
@@ -67,19 +68,26 @@ func _process(delta: float) -> void:
 		if scene_elapsed >= 4.0:
 			scene_elapsed = 0.0
 			_apply_story_scene(int(elapsed / 4.0) % scene_plan.size())
+	var current_action := "idle"
+	if not scene_plan.is_empty():
+		current_action = str(scene_plan[active_scene_index].get("action", "idle"))
 	for i in range(character_roots.size()):
 		var root := character_roots[i]
+		var base_x := float(root.get_meta("base_x", root.position.x))
+		var moving := current_action == "walk" or current_action == "search"
 		if bool(root.get_meta("is_animal", false)):
-			root.position.y = sin(elapsed * 2.8 + float(i)) * 0.035
+			root.position.x = base_x + sin(elapsed * 1.35 + float(i)) * 0.58 if moving else base_x
+			root.position.y = abs(sin(elapsed * 3.4 + float(i))) * 0.32 if current_action == "play" else sin(elapsed * 2.8 + float(i)) * 0.035
 			root.rotation.y = sin(elapsed * 0.9 + float(i)) * 0.10
 			var animal_legs: Array = gesture_nodes[i]["legs"]
 			for leg_index in range(animal_legs.size()):
 				var animal_leg: MeshInstance3D = animal_legs[leg_index]
-				animal_leg.rotation.z = sin(elapsed * 5.0 + float(leg_index)) * 0.22
+				animal_leg.rotation.z = sin(elapsed * (6.0 if moving else 3.0) + float(leg_index)) * (0.52 if moving else 0.12)
 			var animal_tail: MeshInstance3D = gesture_nodes[i]["tail"]
 			animal_tail.rotation.x = sin(elapsed * 3.0) * 0.24
 			continue
-		root.position.y = sin(elapsed * 2.0 + float(i)) * 0.025
+		root.position.x = base_x + sin(elapsed * 1.25 + float(i)) * 0.52 if moving else base_x
+		root.position.y = -0.32 if current_action == "sit" else (abs(sin(elapsed * 3.2 + float(i))) * 0.28 if current_action == "play" else sin(elapsed * 2.0 + float(i)) * 0.025)
 		root.rotation.y = sin(elapsed * 0.7 + float(i)) * 0.06
 		var speaking := i == active_speaker
 		mouth_nodes[i].scale.y = 2.7 if speaking and int(elapsed * 8.0) % 2 == 0 else 0.65
@@ -91,10 +99,10 @@ func _process(delta: float) -> void:
 			var arm: MeshInstance3D = arms[arm_index]
 			var side := -1.0 if arm_index == 0 else 1.0
 			var gesture := sin(elapsed * 5.0 + float(i)) * 0.16 if speaking else sin(elapsed * 1.6 + float(i)) * 0.025
-			arm.rotation.z = side * (-0.18 + gesture)
+			arm.rotation.z = side * (-0.18 + gesture + (0.28 if current_action == "celebrate" else 0.0))
 		for leg_index in range(legs.size()):
 			var leg: MeshInstance3D = legs[leg_index]
-			leg.rotation.z = sin(elapsed * 2.0 + float(leg_index) + float(i)) * (0.035 if not speaking else 0.07)
+			leg.rotation.z = sin(elapsed * (5.5 if moving else 2.0) + float(leg_index) + float(i)) * (0.42 if moving else (0.035 if not speaking else 0.07))
 
 func _load_launch_inputs() -> void:
 	# Android GodotHost contract supplied by MainActivity:
@@ -368,6 +376,7 @@ func _create_animal(label: String, origin: Vector3, index: int) -> void:
 		return
 	var root := Node3D.new()
 	root.position = origin
+	root.set_meta("base_x", origin.x)
 	root.set_meta("is_animal", true)
 	stage.add_child(root)
 	character_roots.append(root)
@@ -425,6 +434,7 @@ func _show_dialogue() -> void:
 func _apply_story_scene(index: int) -> void:
 	if scene_plan.is_empty() or environment_root == null:
 		return
+	active_scene_index = index % scene_plan.size()
 	var beat: Dictionary = scene_plan[index % scene_plan.size()]
 	var location := str(beat.get("location", "open"))
 	var mood := str(beat.get("mood", "neutral"))
