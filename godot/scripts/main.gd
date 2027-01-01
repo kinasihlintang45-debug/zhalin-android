@@ -371,6 +371,7 @@ func _create_animal(label: String, origin: Vector3, index: int) -> void:
 	root.set_meta("is_animal", true)
 	stage.add_child(root)
 	character_roots.append(root)
+	mouth_nodes.append(null)
 	speaker_indices[label] = index
 	var bird := lower.contains("burung") or lower.contains("bird")
 	var butterfly := lower.contains("kupu-kupu") or lower.contains("butterfly")
@@ -592,6 +593,7 @@ func _create_cat(label: String, origin: Vector3, index: int) -> void:
 	root.set_meta("is_animal", true)
 	stage.add_child(root)
 	character_roots.append(root)
+	mouth_nodes.append(null)
 	speaker_indices[label] = index
 	var orange := _material(Color("#e98728"))
 	var cream := _material(Color("#f6d9ad"))
