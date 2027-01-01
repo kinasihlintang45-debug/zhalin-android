@@ -544,7 +544,7 @@ func _create_character(label: String, origin: Vector3, shirt_color: Color, index
 		return
 	var root := Node3D.new()
 	root.position = origin
-	var profile_text := (label + " " + story_input.text).to_lower()
+	var profile_text := (label + " " + _character_context(label, story_input.text)).to_lower()
 	var is_father := label.to_lower() == "ayah"
 	var is_girl := _profile_is_girl(profile_text)
 	var is_boy := _profile_is_boy(profile_text)
@@ -556,8 +556,6 @@ func _create_character(label: String, origin: Vector3, shirt_color: Color, index
 	var shirt := _material(_profile_shirt(profile_text, shirt_color))
 	var pants := _material(Color("#35465e") if not is_girl else Color("#4c587a"))
 	var hair := _material(_profile_hair(profile_text))
-	if is_girl:
-		hair = _material(Color("#211d20"))
 	var eye := _material(Color("#242329"))
 	var mouth_mat := _material(Color("#713d3a"))
 	_add_capsule(root, 0.28, 0.88, shirt, Vector3(0.0, 1.02, 0.0))
@@ -605,6 +603,13 @@ func _create_character(label: String, origin: Vector3, shirt_color: Color, index
 	name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	name_tag.modulate = Color("#26384b")
 	root.add_child(name_tag)
+
+func _character_context(label: String, story: String) -> String:
+	var context := ""
+	for sentence in story.replace("\r", "").replace("!", ".").replace("?", ".").split("."):
+		if sentence.to_lower().contains(label.to_lower()):
+			context += " " + sentence
+	return context if not context.is_empty() else story
 
 func _profile_is_girl(text: String) -> bool:
 	for word in ["perempuan", "anak perempuan", "gadis", "siswi", "putri", "cewek"]:
