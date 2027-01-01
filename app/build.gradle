@@ -10,14 +10,22 @@ android {
         applicationId 'com.zhalin.ai'
         minSdk 24
         targetSdk 35
-        versionCode 12
-        versionName '2.1'
+        versionCode 13
+        versionName '2.2'
+
+        // Preserve Godot's hidden .godot project data inside the exported AAR.
+        aaptOptions {
+            ignoreAssetsPattern '!.svn:!.git:!.gitignore:!.ds_store:!*.scc:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
     }
 }
 
-// Godot's exported Android AAR is staged here by the Android CI workflow.
-// Its manifest, resources, native libraries and GodotApp entry point are
-// merged/packaged by the Android Gradle Plugin.
 dependencies {
+    // Project-specific AAR: scene, scripts, project settings and GodotApp metadata.
     implementation fileTree(dir: 'libs', include: ['*.aar', '*.jar'])
+
+    // Godot 4.8 runtime classes and native engine libraries required by the project AAR.
+    implementation 'org.godotengine:godot:4.8.0.stable'
+    implementation 'androidx.core:core-splashscreen:1.2.0'
+    implementation 'androidx.fragment:fragment:1.9.1'
 }
