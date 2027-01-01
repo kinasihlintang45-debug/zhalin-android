@@ -52,7 +52,10 @@ final class GodotMp4Recorder {
                         captured.recycle(); throw new IllegalStateException("Gagal mengambil frame dari renderer Godot (PixelCopy="+copyResult[0]+").");
                     }
                     int inputIndex;
-                    while((inputIndex=codec.dequeueInputBuffer(10_000))<0) drain(codec,muxer,info,false,muxerStarted,track);
+                    while((inputIndex=codec.dequeueInputBuffer(10_000))<0) {
+                        Drain d=drain(codec,muxer,info,false,muxerStarted,track);
+                        muxerStarted=d.started; track=d.track;
+                    }
                     ByteBuffer input=codec.getInputBuffer(inputIndex);
                     if(input==null) throw new IllegalStateException("Buffer encoder tidak tersedia.");
                     input.clear(); toNv12(captured,input); captured.recycle();
