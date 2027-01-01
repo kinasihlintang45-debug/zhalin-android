@@ -336,13 +336,83 @@ func _build_story() -> void:
 func _infer_cast_from_story(story: String) -> Array[String]:
 	var lower := story.to_lower()
 	var inferred: Array[String] = []
-	if lower.contains("kucing") or lower.contains("cat"):
-		inferred.append("Kucing Oren")
-	if lower.contains("anjing") or lower.contains("dog"):
-		inferred.append("Anjing")
-	if lower.contains("burung") or lower.contains("bird"):
-		inferred.append("Burung")
+	var species := [
+		["kucing", "Kucing Oren"], ["cat", "Kucing Oren"],
+		["anjing", "Anjing"], ["dog", "Anjing"],
+		["burung", "Burung"], ["bird", "Burung"],
+		["kelinci", "Kelinci"], ["rabbit", "Kelinci"],
+		["kuda", "Kuda"], ["horse", "Kuda"],
+		["sapi", "Sapi"], ["cow", "Sapi"],
+		["gajah", "Gajah"], ["elephant", "Gajah"],
+		["kupu-kupu", "Kupu-kupu"], ["butterfly", "Kupu-kupu"],
+		["ikan", "Ikan"], ["fish", "Ikan"]
+	]
+	for pair in species:
+		if lower.contains(str(pair[0])) and not inferred.has(str(pair[1])):
+			inferred.append(str(pair[1]))
+	if lower.contains("anak") or lower.contains("ayah") or lower.contains("ibu") or lower.contains("manusia") or lower.contains("orang") or lower.contains("pria") or lower.contains("wanita") or lower.contains("petani") or lower.contains("guru"):
+		inferred.append("Tokoh Manusia")
 	return inferred
+
+func _is_animal_name(label: String) -> bool:
+	var lower := label.to_lower()
+	for word in ["kucing", "cat", "anjing", "dog", "burung", "bird", "kelinci", "rabbit", "kuda", "horse", "sapi", "cow", "gajah", "elephant", "kupu-kupu", "butterfly", "ikan", "fish"]:
+		if lower.contains(word):
+			return true
+	return false
+
+func _create_animal(label: String, origin: Vector3, index: int) -> void:
+	var lower := label.to_lower()
+	if lower.contains("kucing") or lower.contains("cat"):
+		_create_cat(label, origin, index)
+		return
+	var root := Node3D.new()
+	root.position = origin
+	root.set_meta("is_animal", true)
+	stage.add_child(root)
+	character_roots.append(root)
+	speaker_indices[label] = index
+	var bird := lower.contains("burung") or lower.contains("bird")
+	var butterfly := lower.contains("kupu-kupu") or lower.contains("butterfly")
+	var orange := _material(Color("#e98728") if lower.contains("kuda") else Color("#a87545"))
+	var cream := _material(Color("#f4e2bd"))
+	var dark := _material(Color("#302820"))
+	if butterfly:
+		_add_capsule(root, 0.055, 0.65, dark, Vector3(0.0, 0.72, 0.0))
+		_add_sphere(root, 0.25, _material(Color("#e7a4d4")), Vector3(-0.22, 0.78, 0.0), Vector3(1.0, 1.45, 0.18))
+		_add_sphere(root, 0.25, _material(Color("#83bce8")), Vector3(0.22, 0.78, 0.0), Vector3(1.0, 1.45, 0.18))
+	elif bird:
+		_add_sphere(root, 0.34, orange, Vector3(0.0, 0.65, 0.0), Vector3(1.25, 0.85, 0.85))
+		_add_sphere(root, 0.23, orange, Vector3(0.30, 0.91, 0.0))
+		_add_mesh(root, _box_mesh(Vector3(0.20, 0.12, 0.18)), _material(Color("#e6a43b")), Vector3(0.51, 0.88, 0.12))
+		_add_sphere(root, 0.18, _material(Color("#d18a35")), Vector3(-0.10, 0.72, 0.0), Vector3(0.30, 1.2, 0.65))
+	else:
+		_add_sphere(root, 0.43, orange, Vector3(0.0, 0.62, 0.0), Vector3(1.35, 0.85, 0.82))
+		_add_sphere(root, 0.30, orange, Vector3(0.42, 0.95, 0.0))
+		_add_sphere(root, 0.12, cream, Vector3(0.52, 0.86, 0.24), Vector3(1.2, 0.7, 0.5))
+		if lower.contains("anjing") or lower.contains("dog"):
+			for side in [-1.0, 1.0]:
+				_add_sphere(root, 0.14, dark, Vector3(0.42 + side * 0.20, 1.13, -0.04), Vector3(0.7, 1.5, 0.6))
+		elif lower.contains("kelinci") or lower.contains("rabbit"):
+			for side in [-1.0, 1.0]:
+				_add_capsule(root, 0.07, 0.48, orange, Vector3(0.42 + side * 0.13, 1.30, 0.0))
+		elif lower.contains("gajah") or lower.contains("elephant"):
+			_add_capsule(root, 0.09, 0.48, orange, Vector3(0.70, 0.66, 0.18))
+	var legs: Array[MeshInstance3D] = []
+	if not bird and not butterfly:
+		for side in [-1.0, 1.0]:
+			for depth in [-1.0, 1.0]:
+				var leg := _add_capsule(root, 0.075, 0.38, orange, Vector3(side * 0.27, 0.22, depth * 0.20))
+				legs.append(leg)
+	var tail := _add_capsule(root, 0.045, 0.42, orange, Vector3(-0.48, 0.82, -0.02))
+	gesture_nodes.append({"arms": [], "legs": legs, "tail": tail})
+	var tag := Label3D.new()
+	tag.text = label
+	tag.position = Vector3(0.0, 1.55, 0.0)
+	tag.font_size = 32
+	tag.outline_size = 6
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	root.add_child(tag)
 
 func _show_dialogue() -> void:
 	if dialogue_lines.is_empty():
@@ -458,8 +528,8 @@ func _create_camera() -> void:
 	camera.look_at(Vector3(0.0, 1.25, 0.0), Vector3.UP)
 
 func _create_character(label: String, origin: Vector3, shirt_color: Color, index: int) -> void:
-	if label.to_lower().contains("kucing") or label.to_lower().contains("cat"):
-		_create_cat(label, origin, index)
+	if _is_animal_name(label):
+		_create_animal(label, origin, index)
 		return
 	var root := Node3D.new()
 	root.position = origin
