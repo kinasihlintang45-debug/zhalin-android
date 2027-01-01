@@ -87,7 +87,9 @@ func _load_launch_inputs() -> void:
 		var key := args[i]
 		if i + 1 < args.size():
 			var value := args[i + 1]
-			if key == "--story":
+			if key == "--title":
+				title_input.text = value
+			elif key == "--story":
 				story_input.text = value
 			elif key == "--cast":
 				cast_input.text = value.replace("|", "\\n")
