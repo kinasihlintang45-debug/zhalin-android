@@ -19,7 +19,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+          ref: integrate-godot-3d
 
       - name: Set up Java
         uses: actions/setup-java@v4
