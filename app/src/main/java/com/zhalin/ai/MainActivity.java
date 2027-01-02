@@ -634,8 +634,27 @@ public class MainActivity extends FragmentActivity implements GodotHost {
             "\nDURASI: "+duration.getSelectedItem()+"\nVISUAL: "+style.getSelectedItem()+
             "\nSUARA: "+voice.getSelectedItem()+"\n\n"+makeScenes()+
             "\n\nDIALOG: "+(words.isEmpty()?"Narasi bahasa Indonesia berdasarkan adegan":words)+
-            "\n\nCatatan: versi ini menghasilkan animasi 2D ilustratif sederhana; belum menghasilkan manusia realistis atau lip-sync AI.");
+            "\n\nAdegan 3D akan dibangun ulang dari naskah, tokoh, dan dialog terbaru saat pratinjau Godot dibuka atau diperbarui.");
+        refreshGodotPreviewWithCurrentInputs();
     }
+    // GodotHost reads launch arguments only when the engine starts. Recreate an
+    // already-open preview after a plan is built so it uses the latest story.
+    private void refreshGodotPreviewWithCurrentInputs() {
+        if (godotFragment == null) return;
+        FrameLayout container = findViewById(godotContainerId);
+        if (container == null || container.getVisibility() != View.VISIBLE) return;
+        godotReady = false;
+        godotSurface = null;
+        godotSurfaceCallbackRegistered = false;
+        getSupportFragmentManager().beginTransaction()
+            .remove(godotFragment).commitNowAllowingStateLoss();
+        godotFragment = new GodotFragment();
+        getSupportFragmentManager().beginTransaction()
+            .replace(godotContainerId, godotFragment, "zhalin_godot_preview")
+            .commitNowAllowingStateLoss();
+        if (status != null) status.setText("Memuat ulang adegan Godot dengan naskah dan tokoh terbaru…");
+    }
+
     private String voiceId() {
         return voice.getSelectedItemPosition()>=3?"id-ID-ArdiNeural":"id-ID-GadisNeural";
     }
