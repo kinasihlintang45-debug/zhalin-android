@@ -1,13 +1,14 @@
 # ZHALIN AI — 3D MP4 integration status
 
-Last updated: 2026-12-30
+Last updated: 2027-01-02
 
 ## Verified current state
 
 - The Android app's existing MP4 path is `LocalVideoRenderer.java`, which draws frames with Android `Canvas` and is 2D.
 - The Godot 4.8 project under `godot/` creates a real-time 3D scene with procedural placeholder characters, a camera, lighting, stage, dialogue subtitles, and basic speaking gestures.
-- The Godot project is still a separate prototype; it is not hosted inside the Android app yet.
-- The Android UI keeps the old 2D MP4 export disabled on the integration branch. Do not present it as a 3D export.
+- Godot 4.8 is embedded in the Android app through `GodotFragment` / `GodotHost`; the Android APK CI build completed successfully on 2027-01-01.
+- `MainActivity` includes a PixelCopy → MediaCodec H.264 → MediaMuxer MP4 path. This code has compiled in CI, but has not yet been verified on a physical Android device.
+- On 2027-01-02, the preview refresh path was corrected so building a plan while the Godot preview is open recreates the fragment and passes the latest title, story, cast, and dialogue launch arguments.
 
 ## Work added in this integration branch
 
@@ -17,13 +18,11 @@ Last updated: 2026-12-30
 
 ## Required next implementation
 
-1. Run and fix the Godot Android AAR workflow until the exported AAR and any `aar_deps` are verified.
-2. Add the AAR and its dependencies to the Android Gradle build.
-3. Add a dedicated Godot host Activity (or supported fragment host) without disrupting the existing Java editor and owner authentication.
-4. Add a clear in-app entry point to open the 3D studio and pass story title, cast, and dialogue into Godot.
-5. Add a real Android 3D frame-capture pipeline to MediaCodec (H.264), then mux recorded character voices and subtitles.
-6. Build and install the APK on a physical Android device; confirm the embedded 3D studio opens and renders.
-7. Generate an MP4 from the Android app itself, inspect stream metadata and decoded frames for real 3D geometry, perspective, depth, and lighting, and test audio/video synchronization.
+1. Install the current APK on a physical Android device and verify that the embedded Godot scene opens and receives the latest story, cast, and dialogue.
+2. Exercise PixelCopy on the actual Godot SurfaceView; confirm it returns non-empty frames on supported Android GPUs.
+3. Exercise MediaCodec H.264 encoding and MediaMuxer finalization on-device; verify the MP4 with `ffprobe` and decode sample frames.
+4. Inspect decoded frames for actual 3D geometry, perspective, depth, and lighting, and test audio/video synchronization.
+5. Add/mux generated or recorded character audio and subtitles into the MP4 pipeline, then repeat on-device tests across encoder implementations.
 
 ## Release gate
 
